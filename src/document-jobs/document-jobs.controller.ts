@@ -34,6 +34,12 @@ export const DOCUMENT_JOBS_PATH = 'api/v1/document-jobs';
 /** Same rule as `X-Request-Id`: short and header-safe. */
 const VALID_IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,128}$/;
 
+/** `:jobId` must be a UUID; anything else is `400 INVALID_JOB_ID`. */
+const jobIdPipe = (): ParseUUIDPipe =>
+  new ParseUUIDPipe({
+    exceptionFactory: () => new AppError('INVALID_JOB_ID', HttpStatus.BAD_REQUEST),
+  });
+
 /** The part of multer's file object this controller reads (memory storage). */
 interface UploadedFileData {
   readonly originalname: string;
@@ -110,17 +116,34 @@ export class DocumentJobsController {
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, ['INVALID_JOB_ID'])
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ['JOB_NOT_FOUND'])
   @ApiErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ['INTERNAL_ERROR'])
-  async getStatus(
-    @Param(
-      'jobId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new AppError('INVALID_JOB_ID', HttpStatus.BAD_REQUEST),
-      }),
-    )
-    jobId: string,
-  ): Promise<JobStatusResponseDto> {
+  async getStatus(@Param('jobId', jobIdPipe()) jobId: string): Promise<JobStatusResponseDto> {
     // Job IDs are generated lowercase by randomUUID().
     const job = await this.documentJobs.getJob(jobId.toLowerCase());
+    return toJobStatusResponse(job);
+  }
+
+  /** Restarts a FAILED job from the stage that failed, in a new retry round (T18). */
+  @Post(':jobId/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Retry a failed job',
+    description:
+      'Restarts a `FAILED` job from the stage that failed. Extraction restarts with a new ' +
+      'deadline; submission reuses the saved extraction and the same vendor idempotency key. ' +
+      'Jobs failed with `AI_REJECTED` or `VENDOR_REJECTED` cannot be retried. No request body.',
+  })
+  @ApiParam({ name: 'jobId', format: 'uuid' })
+  @ApiAcceptedResponse({
+    description: 'Retry accepted; the job in its new status (same body as GET).',
+    type: JobStatusResponseDto,
+  })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, ['INVALID_JOB_ID'])
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, ['JOB_NOT_FOUND'])
+  @ApiErrorResponse(HttpStatus.CONFLICT, ['JOB_NOT_RETRYABLE'])
+  @ApiErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ['SERVICE_UNAVAILABLE'])
+  @ApiErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ['INTERNAL_ERROR'])
+  async retry(@Param('jobId', jobIdPipe()) jobId: string): Promise<JobStatusResponseDto> {
+    const job = await this.documentJobs.retryJob(jobId.toLowerCase());
     return toJobStatusResponse(job);
   }
 }

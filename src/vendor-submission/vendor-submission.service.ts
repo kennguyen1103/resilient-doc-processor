@@ -40,6 +40,7 @@ type AttemptValues = Pick<JobAttempt, 'outcome'> &
 /** The write-ahead row of the current send. */
 interface Send {
   readonly job: DocumentJob;
+  /** Attempt within the job's current manual retry round (T18): what RetryPolicy counts. */
   readonly attemptNo: number;
   readonly submissionId: string;
   readonly payload: VendorPayload;
@@ -120,19 +121,28 @@ export class VendorSubmissionService {
 
   /**
    * Inserts the SENDING row (payload, hash, mapping version) and commits it before the call, so
-   * a send whose outcome is unknown is always on record. The attempt number continues from the
-   * rows already stored, so it survives restarts; the unique (job_id, attempt_no) index stops two
-   * runs from recording the same send.
+   * a send whose outcome is unknown is always on record. Both numbers continue from the rows
+   * already stored, so they survive restarts:
+   * - the send number (`vendor_submissions.attempt_no`) counts every send of the job; its unique
+   *   (job_id, attempt_no) index stops two runs from recording the same send;
+   * - the attempt number counts the submission attempts of the current manual retry round, so a
+   *   manual retry gets a fresh set of attempts (T18).
    */
   private async writeAhead(job: DocumentJob): Promise<Send> {
     const { payload, payloadVersion } = this.vendor.preparePayload(
       job.extractionResult as Extraction,
     );
-    const attemptNo = ((await this.submissions.maximum('attemptNo', { jobId: job.id })) ?? 0) + 1;
+    const sendNo = ((await this.submissions.maximum('attemptNo', { jobId: job.id })) ?? 0) + 1;
+    const lastAttemptNo = await this.jobs.manager.getRepository(JobAttempt).maximum('attemptNo', {
+      jobId: job.id,
+      stage: 'SUBMISSION',
+      retryRound: job.manualRetryCount,
+    });
+    const attemptNo = (lastAttemptNo ?? 0) + 1;
     const inserted = await this.submissions.insert({
       jobId: job.id,
       idempotencyKey: job.id,
-      attemptNo,
+      attemptNo: sendNo,
       status: 'SENDING',
       payload,
       payloadHash: createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
@@ -168,7 +178,7 @@ export class VendorSubmissionService {
           completedAt: this.clock.now(),
         },
       );
-      await this.insertAttempt(em, job.id, attemptNo, {
+      await this.insertAttempt(em, job, attemptNo, {
         outcome: 'SUCCESS',
         httpStatus,
         durationMs,
@@ -206,7 +216,7 @@ export class VendorSubmissionService {
             errorCode: error.code,
           },
         );
-        await this.insertAttempt(em, job.id, attemptNo, {
+        await this.insertAttempt(em, job, attemptNo, {
           outcome: 'RETRY_SCHEDULED',
           errorCode: error.code,
           httpStatus,
@@ -242,7 +252,7 @@ export class VendorSubmissionService {
           completedAt: error.retryable ? null : this.clock.now(),
         },
       );
-      await this.insertAttempt(em, job.id, attemptNo, {
+      await this.insertAttempt(em, job, attemptNo, {
         outcome: 'FAILED',
         errorCode: error.code,
         httpStatus,
@@ -268,13 +278,14 @@ export class VendorSubmissionService {
 
   private async insertAttempt(
     em: EntityManager,
-    jobId: string,
+    job: DocumentJob,
     attemptNo: number,
     values: AttemptValues,
   ): Promise<void> {
     await em.insert(JobAttempt, {
-      jobId,
+      jobId: job.id,
       stage: 'SUBMISSION',
+      retryRound: job.manualRetryCount,
       attemptNo,
       createdAt: this.clock.now(),
       ...values,

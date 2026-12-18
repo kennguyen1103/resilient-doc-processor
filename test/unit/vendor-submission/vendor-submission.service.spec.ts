@@ -23,6 +23,7 @@ function jobRow(values: Partial<DocumentJob> = {}): DocumentJob {
     id: JOB_ID,
     status: 'SUBMITTING',
     attemptCount: 1,
+    manualRetryCount: 0,
     extractionResult: sampleExtraction(),
     ...values,
   } as DocumentJob;
@@ -31,8 +32,10 @@ function jobRow(values: Partial<DocumentJob> = {}): DocumentJob {
 interface SetupOptions {
   before?: DocumentJob | null;
   claimed?: DocumentJob | null;
-  /** Highest attempt_no already stored for the job. */
+  /** Highest `vendor_submissions.attempt_no` (send number) already stored for the job. */
   lastAttemptNo?: number | null;
+  /** Highest SUBMISSION `job_attempts.attempt_no` already stored in the job's current round. */
+  lastRoundAttemptNo?: number | null;
   maxAttempts?: number;
 }
 
@@ -52,11 +55,23 @@ function setup(options: SetupOptions = {}) {
     update: jest.fn().mockResolvedValue({ affected: 1 }),
     insert: jest.fn().mockResolvedValue({}),
   };
+  const jobAttempts = {
+    maximum: jest
+      .fn()
+      .mockResolvedValue(
+        options.lastRoundAttemptNo === undefined
+          ? (options.lastAttemptNo ?? null)
+          : options.lastRoundAttemptNo,
+      ),
+  };
   const jobs = {
     findOneBy: jest.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(claimed),
     createQueryBuilder: jest.fn().mockReturnValue(qb),
     update: jest.fn().mockResolvedValue({ affected: 1 }),
-    manager: { transaction: jest.fn((fn: (m: typeof em) => Promise<unknown>) => fn(em)) },
+    manager: {
+      transaction: jest.fn((fn: (m: typeof em) => Promise<unknown>) => fn(em)),
+      getRepository: jest.fn(() => jobAttempts),
+    },
   };
   const submissions = {
     maximum: jest.fn().mockResolvedValue(options.lastAttemptNo ?? null),
@@ -110,7 +125,19 @@ function setup(options: SetupOptions = {}) {
   const attempts = () =>
     em.insert.mock.calls.filter(([target]) => target === JobAttempt).map(([, values]) => values);
 
-  return { service, jobs, submissions, vendor, em, qb, capture, calls, updatesOf, attempts };
+  return {
+    service,
+    jobs,
+    jobAttempts,
+    submissions,
+    vendor,
+    em,
+    qb,
+    capture,
+    calls,
+    updatesOf,
+    attempts,
+  };
 }
 
 const unavailable = () =>
@@ -189,11 +216,47 @@ describe('VendorSubmissionService', () => {
     expect(t.updatesOf(DocumentJob)[0].values).toMatchObject({ status: 'COMPLETED' });
   });
 
-  it('continues the attempt number from the rows already stored', async () => {
+  it('continues the send and attempt numbers from the rows already stored', async () => {
     const t = setup({ lastAttemptNo: 3 });
     await t.service.process(JOB_ID);
     expect(t.submissions.maximum).toHaveBeenCalledWith('attemptNo', { jobId: JOB_ID });
+    expect(t.jobAttempts.maximum).toHaveBeenCalledWith('attemptNo', {
+      jobId: JOB_ID,
+      stage: 'SUBMISSION',
+      retryRound: 0,
+    });
     expect(t.submissions.insert).toHaveBeenCalledWith(expect.objectContaining({ attemptNo: 4 }));
+    expect(t.attempts()).toEqual([expect.objectContaining({ retryRound: 0, attemptNo: 4 })]);
+  });
+
+  it('starts a manual retry round at attempt 1 while the send number continues (T18)', async () => {
+    // Round 0 used up all 8 attempts; round 1 must not be counted as attempt 9.
+    const t = setup({
+      claimed: jobRow({ manualRetryCount: 1 }),
+      lastAttemptNo: 8,
+      lastRoundAttemptNo: null,
+      maxAttempts: 8,
+    });
+    t.vendor.submit.mockRejectedValue(unavailable());
+
+    const result = await t.service.process(JOB_ID);
+
+    expect(result).toMatchObject({ action: 'retry' });
+    expect(t.jobAttempts.maximum).toHaveBeenCalledWith('attemptNo', {
+      jobId: JOB_ID,
+      stage: 'SUBMISSION',
+      retryRound: 1,
+    });
+    expect(t.submissions.insert).toHaveBeenCalledWith(expect.objectContaining({ attemptNo: 9 }));
+    expect(t.attempts()).toEqual([
+      expect.objectContaining({
+        stage: 'SUBMISSION',
+        retryRound: 1,
+        attemptNo: 1,
+        outcome: 'RETRY_SCHEDULED',
+      }),
+    ]);
+    expect(t.updatesOf(DocumentJob)[0].values).toMatchObject({ attemptCount: 1 });
   });
 
   it.each(['RECEIVED', 'EXTRACTING', 'COMPLETED', 'FAILED'] as const)(

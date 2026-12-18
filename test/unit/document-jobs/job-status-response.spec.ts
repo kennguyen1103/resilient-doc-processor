@@ -45,7 +45,20 @@ describe('toJobStatusResponse', () => {
       error: null,
       extraction: null,
       vendorReference: null,
+      retryable: false,
     });
+  });
+
+  it.each<[JobStatus, string | null, boolean]>([
+    ['FAILED', 'AI_DEADLINE_EXCEEDED', true],
+    ['FAILED', 'VENDOR_UNAVAILABLE', true],
+    ['FAILED', 'QUEUE_UNAVAILABLE', true],
+    ['FAILED', 'AI_REJECTED', false],
+    ['FAILED', 'VENDOR_REJECTED', false],
+    ['COMPLETED', null, false],
+    ['EXTRACTING', 'AI_RATE_LIMITED', false],
+  ])('%s with %s: retryable %s', (status, errorCode, retryable) => {
+    expect(toJobStatusResponse(job({ status, errorCode })).retryable).toBe(retryable);
   });
 
   it.each<[JobStatus, JobStage | null, boolean, boolean]>([

@@ -264,6 +264,144 @@
         ]
       }
     },
+    "/api/v1/document-jobs/{jobId}/retry": {
+      "post": {
+        "description": "Restarts a `FAILED` job from the stage that failed. Extraction restarts with a new deadline; submission reuses the saved extraction and the same vendor idempotency key. Jobs failed with `AI_REJECTED` or `VENDOR_REJECTED` cannot be retried. No request body.",
+        "operationId": "DocumentJobsController_retry",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Retry accepted; the job in its new status (same body as GET).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_JOB_ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "INVALID_JOB_ID": {
+                    "summary": "INVALID_JOB_ID",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_JOB_ID",
+                        "message": "The job ID must be a UUID."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "JOB_NOT_FOUND": {
+                    "summary": "JOB_NOT_FOUND",
+                    "value": {
+                      "error": {
+                        "code": "JOB_NOT_FOUND",
+                        "message": "No job exists with this ID."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JOB_NOT_RETRYABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "JOB_NOT_RETRYABLE": {
+                    "summary": "JOB_NOT_RETRYABLE",
+                    "value": {
+                      "error": {
+                        "code": "JOB_NOT_RETRYABLE",
+                        "message": "The job cannot be retried in its current state."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "SERVICE_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retry a failed job",
+        "tags": [
+          "document-jobs"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -382,6 +520,7 @@
           "QUEUE_UNAVAILABLE",
           "INVALID_JOB_ID",
           "JOB_NOT_FOUND",
+          "JOB_NOT_RETRYABLE",
           "AI_RATE_LIMITED",
           "AI_QUOTA_EXHAUSTED",
           "AI_UNAVAILABLE",
@@ -523,6 +662,11 @@
             "nullable": true,
             "example": null,
             "description": "Vendor reference, present only when COMPLETED."
+          },
+          "retryable": {
+            "type": "boolean",
+            "example": false,
+            "description": "True only for a FAILED job that `POST /api/v1/document-jobs/{jobId}/retry` would accept."
           }
         },
         "required": [
@@ -535,7 +679,8 @@
           "failedStage",
           "error",
           "extraction",
-          "vendorReference"
+          "vendorReference",
+          "retryable"
         ]
       },
       "HealthChecksDto": {

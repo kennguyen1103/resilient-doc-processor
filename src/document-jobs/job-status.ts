@@ -34,3 +34,20 @@ export function canTransition(from: JobStatus, to: JobStatus): boolean {
 export function statusesAllowedBefore(to: JobStatus): JobStatus[] {
   return JOB_STATUSES.filter((from) => canTransition(from, to));
 }
+
+/**
+ * Error codes a manual retry (T18) refuses: the document or the payload itself was refused, so
+ * a retry would fail the same way.
+ */
+export const NOT_RETRYABLE_ERROR_CODES: readonly string[] = ['AI_REJECTED', 'VENDOR_REJECTED'];
+
+/** True for a FAILED job that `POST /document-jobs/{jobId}/retry` would accept. */
+export function isManuallyRetryable(job: {
+  readonly status: JobStatus;
+  readonly errorCode: string | null;
+}): boolean {
+  return (
+    job.status === 'FAILED' &&
+    (job.errorCode === null || !NOT_RETRYABLE_ERROR_CODES.includes(job.errorCode))
+  );
+}

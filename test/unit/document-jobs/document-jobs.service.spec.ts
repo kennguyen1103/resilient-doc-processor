@@ -14,7 +14,7 @@ import {
   DocumentJobsService,
 } from '../../../src/document-jobs/document-jobs.service';
 import { DocumentJob } from '../../../src/document-jobs/entities/document-job.entity';
-import { EXTRACTION_QUEUE } from '../../../src/queue/queue-names';
+import { EXTRACTION_QUEUE, SUBMISSION_QUEUE } from '../../../src/queue/queue-names';
 import { StorageService } from '../../../src/storage/storage.service';
 import { createCapturingLogger } from '../../support/log-capture';
 import { testConfig } from '../../support/test-config';
@@ -46,6 +46,7 @@ describe('DocumentJobsService.createJob', () => {
     create: jest.fn((values: Partial<DocumentJob>) => Object.assign(new DocumentJob(), values)),
   };
   const queue = { add: jest.fn() };
+  const submissionQueue = { add: jest.fn() };
 
   const input = (overrides: Partial<CreateJobInput> = {}): CreateJobInput => ({
     content: Buffer.from('%PDF-1.7 test document'),
@@ -61,6 +62,7 @@ describe('DocumentJobsService.createJob', () => {
     repo.insert.mockResolvedValue({});
     repo.update.mockResolvedValue({ affected: 1 });
     queue.add.mockResolvedValue({ id: 'queued' });
+    submissionQueue.add.mockResolvedValue({ id: 'queued' });
     root = await mkdtemp(join(tmpdir(), 'jobs-spec-'));
     capture = createCapturingLogger('api');
 
@@ -74,6 +76,7 @@ describe('DocumentJobsService.createJob', () => {
         },
         { provide: getRepositoryToken(DocumentJob), useValue: repo },
         { provide: getQueueToken(EXTRACTION_QUEUE), useValue: queue },
+        { provide: getQueueToken(SUBMISSION_QUEUE), useValue: submissionQueue },
         { provide: LOGGER, useValue: capture.logger },
       ],
     }).compile();
@@ -224,6 +227,152 @@ describe('DocumentJobsService.createJob', () => {
       const error = await service.getJob('44444444-4444-4444-8444-444444444444').catch((e) => e);
       expect(error).toBeInstanceOf(AppError);
       expect(error).toMatchObject({ code: 'JOB_NOT_FOUND', httpStatus: 404 });
+    });
+  });
+  describe('retryJob (T18)', () => {
+    const JOB_ID = '22222222-2222-4222-8222-222222222222';
+    const failedJob = (overrides: Partial<DocumentJob> = {}): DocumentJob =>
+      existingJob({
+        id: JOB_ID,
+        status: 'FAILED',
+        failedStage: 'EXTRACTION',
+        errorCode: 'AI_DEADLINE_EXCEEDED',
+        manualRetryCount: 0,
+        ...overrides,
+      });
+
+    /** First read: the FAILED job; second read (after the claim): the job in its new status. */
+    const givenStored = (job: DocumentJob, after: Partial<DocumentJob>): void => {
+      repo.findOneBy
+        .mockResolvedValueOnce(job)
+        .mockResolvedValueOnce(Object.assign(new DocumentJob(), job, after));
+    };
+
+    it.each([
+      ['EXTRACTION', 'AI_DEADLINE_EXCEEDED'],
+      [null, 'QUEUE_UNAVAILABLE'],
+    ] as const)(
+      'failed stage %s → RECEIVED in round 1 with a new deadline, enqueued as extract-<id>-r1',
+      async (failedStage, errorCode) => {
+        givenStored(failedJob({ failedStage, errorCode }), {
+          status: 'RECEIVED',
+          manualRetryCount: 1,
+        });
+
+        const job = await runWithCorrelationId('req-9', () => service.retryJob(JOB_ID));
+
+        expect(job).toMatchObject({ status: 'RECEIVED', manualRetryCount: 1 });
+        expect(repo.update).toHaveBeenCalledWith(
+          { id: JOB_ID, status: 'FAILED', manualRetryCount: 0 },
+          {
+            status: 'RECEIVED',
+            manualRetryCount: 1,
+            attemptCount: 0,
+            nextRetryAt: null,
+            errorCode: null,
+            errorMessage: null,
+            failedStage: null,
+            extractionDeadlineAt: null,
+          },
+        );
+        expect(queue.add).toHaveBeenCalledWith(
+          'extract',
+          { jobId: JOB_ID, correlationId: 'req-9' },
+          { jobId: `extract-${JOB_ID}-r1` },
+        );
+        expect(submissionQueue.add).not.toHaveBeenCalled();
+      },
+    );
+
+    it('failed stage SUBMISSION → EXTRACTED, keeps the extraction, enqueued as submit-<id>-r<n>', async () => {
+      givenStored(
+        failedJob({
+          failedStage: 'SUBMISSION',
+          errorCode: 'VENDOR_UNAVAILABLE',
+          manualRetryCount: 2,
+        }),
+        {
+          status: 'EXTRACTED',
+          manualRetryCount: 3,
+        },
+      );
+
+      await service.retryJob(JOB_ID);
+
+      const [where, values] = repo.update.mock.calls[0];
+      expect(where).toEqual({ id: JOB_ID, status: 'FAILED', manualRetryCount: 2 });
+      expect(values).toMatchObject({ status: 'EXTRACTED', manualRetryCount: 3, failedStage: null });
+      expect(values).not.toHaveProperty('extractionDeadlineAt');
+      expect(values).not.toHaveProperty('extractionResult');
+      expect(submissionQueue.add).toHaveBeenCalledWith(
+        'submit',
+        expect.objectContaining({ jobId: JOB_ID }),
+        { jobId: `submit-${JOB_ID}-r3` },
+      );
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('logs the job ID, previous error code and round, nothing else about the document', async () => {
+      givenStored(failedJob({ originalFilename: 'secret-invoice.pdf' }), { status: 'RECEIVED' });
+      await service.retryJob(JOB_ID);
+      const line = capture.lines.find((l) => l.msg === 'manual retry accepted');
+      expect(line).toMatchObject({
+        jobId: JOB_ID,
+        previousErrorCode: 'AI_DEADLINE_EXCEEDED',
+        failedStage: 'EXTRACTION',
+        retryRound: 1,
+      });
+      expect(capture.raw()).not.toContain('secret-invoice');
+    });
+
+    it('throws 404 JOB_NOT_FOUND for an unknown job', async () => {
+      await expect(service.retryJob(JOB_ID)).rejects.toMatchObject({
+        code: 'JOB_NOT_FOUND',
+        httpStatus: 404,
+      });
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['COMPLETED', null],
+      ['EXTRACTING', null],
+      ['FAILED', 'AI_REJECTED'],
+      ['FAILED', 'VENDOR_REJECTED'],
+    ] as const)('throws 409 JOB_NOT_RETRYABLE for a job %s / %s', async (status, errorCode) => {
+      repo.findOneBy.mockResolvedValueOnce(failedJob({ status, errorCode }));
+      const error = await service.retryJob(JOB_ID).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect(error).toMatchObject({ code: 'JOB_NOT_RETRYABLE', httpStatus: 409 });
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('throws 409 and enqueues nothing when a concurrent retry won the conditional update', async () => {
+      repo.findOneBy.mockResolvedValueOnce(failedJob());
+      repo.update.mockResolvedValueOnce({ affected: 0 });
+      await expect(service.retryJob(JOB_ID)).rejects.toMatchObject({ code: 'JOB_NOT_RETRYABLE' });
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('puts the job back to FAILED with QUEUE_UNAVAILABLE and its stage when enqueue fails', async () => {
+      givenStored(failedJob({ failedStage: 'SUBMISSION', errorCode: 'VENDOR_UNAVAILABLE' }), {
+        status: 'EXTRACTED',
+        manualRetryCount: 1,
+      });
+      submissionQueue.add.mockRejectedValue(new Error('ECONNREFUSED 10.0.0.7:6379'));
+
+      const error = await service.retryJob(JOB_ID).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ code: 'SERVICE_UNAVAILABLE', httpStatus: 503 });
+      expect(repo.update).toHaveBeenLastCalledWith(
+        { id: JOB_ID, status: 'EXTRACTED', manualRetryCount: 1 },
+        {
+          status: 'FAILED',
+          errorCode: 'QUEUE_UNAVAILABLE',
+          errorMessage: expect.not.stringContaining('ECONNREFUSED'),
+          failedStage: 'SUBMISSION',
+        },
+      );
     });
   });
 });

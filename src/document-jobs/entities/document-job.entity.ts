@@ -44,6 +44,10 @@ export class DocumentJob {
   @Column({ name: 'attempt_count', type: 'int', default: 0 })
   attemptCount!: number;
 
+  /** Manual retries so far (T18); also the current retry round of the job. */
+  @Column({ name: 'manual_retry_count', type: 'int', unsigned: true, default: 0 })
+  manualRetryCount!: number;
+
   @Column({ name: 'next_retry_at', type: 'datetime', precision: 3, nullable: true })
   nextRetryAt!: Date | null;
 

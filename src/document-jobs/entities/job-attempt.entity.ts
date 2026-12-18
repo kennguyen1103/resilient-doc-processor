@@ -4,7 +4,9 @@ import { ATTEMPT_OUTCOMES, JOB_STAGES, type AttemptOutcome, type JobStage } from
 
 /** One call to Gemini or the vendor. Gemini metadata columns are NULL for the vendor stage. */
 @Entity({ name: 'job_attempts' })
-@Index('uq_job_attempts_job_stage_attempt', ['jobId', 'stage', 'attemptNo'], { unique: true })
+@Index('uq_job_attempts_job_stage_round_attempt', ['jobId', 'stage', 'retryRound', 'attemptNo'], {
+  unique: true,
+})
 export class JobAttempt {
   /** BIGINT: mysql2 returns it as a string. */
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
@@ -19,6 +21,10 @@ export class JobAttempt {
 
   @Column({ type: 'enum', enum: JOB_STAGES })
   stage!: JobStage;
+
+  /** Manual retry round (T18): 0 for the original run; attempt numbers restart in each round. */
+  @Column({ name: 'retry_round', type: 'int', unsigned: true, default: 0 })
+  retryRound!: number;
 
   @Column({ name: 'attempt_no', type: 'int', unsigned: true })
   attemptNo!: number;

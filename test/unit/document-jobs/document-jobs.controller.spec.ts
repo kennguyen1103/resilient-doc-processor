@@ -21,6 +21,7 @@ describe('POST /api/v1/document-jobs', () => {
   let app: INestApplication;
   const createJob = jest.fn();
   const getJob = jest.fn();
+  const retryJob = jest.fn();
 
   beforeAll(async () => {
     const moduleRef = await withTestInfrastructure(
@@ -28,7 +29,7 @@ describe('POST /api/v1/document-jobs', () => {
       testConfig({ MAX_UPLOAD_BYTES: String(MAX_BYTES) }),
     )
       .overrideProvider(DocumentJobsService)
-      .useValue({ createJob, getJob })
+      .useValue({ createJob, getJob, retryJob })
       .overrideProvider(LOGGER)
       .useValue(createCapturingLogger('api').logger)
       .compile();
@@ -192,6 +193,7 @@ describe('POST /api/v1/document-jobs', () => {
         error: null,
         extraction: { invoiceNumber: 'INV-1' },
         vendorReference: 'VND-9',
+        retryable: false,
       });
       expect(getJob).toHaveBeenCalledWith(JOB_ID);
     });
@@ -221,6 +223,65 @@ describe('POST /api/v1/document-jobs', () => {
       expect(res.body).toEqual({
         error: { code: 'JOB_NOT_FOUND', message: 'No job exists with this ID.' },
       });
+    });
+  });
+
+  describe('POST /api/v1/document-jobs/:jobId/retry', () => {
+    const retry = (id: string) => request(app.getHttpServer()).post(`${URL}/${id}/retry`);
+
+    beforeEach(() => {
+      retryJob.mockReset().mockResolvedValue(
+        Object.assign(new DocumentJob(), {
+          id: JOB_ID,
+          status: 'EXTRACTED',
+          createdAt: new Date('2026-12-18T10:00:00.000Z'),
+          updatedAt: new Date('2026-12-18T10:05:00.000Z'),
+          attemptCount: 0,
+          nextRetryAt: null,
+          failedStage: null,
+          errorCode: null,
+          errorMessage: null,
+          extractionResult: { invoiceNumber: 'INV-1' },
+          vendorReference: null,
+        }),
+      );
+    });
+
+    it('returns 202 with the job in its new status, the same body as GET', async () => {
+      const res = await retry(JOB_ID.toUpperCase());
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({
+        jobId: JOB_ID,
+        status: 'EXTRACTED',
+        createdAt: '2026-12-18T10:00:00.000Z',
+        updatedAt: '2026-12-18T10:05:00.000Z',
+        attemptCount: 0,
+        nextRetryAt: null,
+        failedStage: null,
+        error: null,
+        extraction: { invoiceNumber: 'INV-1' },
+        vendorReference: null,
+        retryable: false,
+      });
+      expect(retryJob).toHaveBeenCalledWith(JOB_ID);
+    });
+
+    it('rejects a non-UUID with 400 INVALID_JOB_ID', async () => {
+      const res = await retry('not-a-uuid');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_JOB_ID');
+      expect(retryJob).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [404, 'JOB_NOT_FOUND', 'No job exists with this ID.'],
+      [409, 'JOB_NOT_RETRYABLE', 'The job cannot be retried in its current state.'],
+      [503, 'SERVICE_UNAVAILABLE', 'The service is temporarily unavailable.'],
+    ] as const)('maps %s %s with its safe message', async (status, code, message) => {
+      retryJob.mockRejectedValue(new AppError(code, status));
+      const res = await retry(JOB_ID);
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({ error: { code, message } });
     });
   });
 });

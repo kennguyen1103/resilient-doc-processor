@@ -1,5 +1,6 @@
 import {
   canTransition,
+  isManuallyRetryable,
   JOB_STATUS_TRANSITIONS,
   JOB_STATUSES,
   statusesAllowedBefore,
@@ -32,5 +33,19 @@ describe('job status transitions', () => {
   it('does not skip stages', () => {
     expect(canTransition('RECEIVED', 'EXTRACTED')).toBe(false);
     expect(canTransition('EXTRACTED', 'COMPLETED')).toBe(false);
+  });
+});
+
+describe('isManuallyRetryable', () => {
+  it.each([
+    ['FAILED', 'AI_CONFIG_ERROR', true],
+    ['FAILED', 'INTERNAL_ERROR', true],
+    ['FAILED', null, true],
+    ['FAILED', 'AI_REJECTED', false],
+    ['FAILED', 'VENDOR_REJECTED', false],
+    ['RECEIVED', null, false],
+    ['COMPLETED', null, false],
+  ] as const)('%s / %s → %s', (status, errorCode, expected) => {
+    expect(isManuallyRetryable({ status, errorCode })).toBe(expected);
   });
 });

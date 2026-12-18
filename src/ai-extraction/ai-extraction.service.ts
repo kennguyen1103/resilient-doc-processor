@@ -40,7 +40,7 @@ class ClaimLostError extends Error {}
 
 /** Columns of a `job_attempts` row that differ per outcome. */
 type AttemptValues = Pick<JobAttempt, 'outcome'> &
-  Partial<Omit<JobAttempt, 'id' | 'job' | 'jobId' | 'stage' | 'attemptNo'>>;
+  Partial<Omit<JobAttempt, 'id' | 'job' | 'jobId' | 'stage' | 'retryRound' | 'attemptNo'>>;
 
 type JobUpdate = QueryDeepPartialEntity<DocumentJob>;
 
@@ -83,7 +83,7 @@ export class AiExtractionService {
     }
     if (current.status === 'EXTRACTED') {
       // A previous run saved the result but may have died before enqueueing the submission.
-      await this.enqueueSubmission(jobId);
+      await this.enqueueSubmission(current);
       return DONE;
     }
     if (!CLAIMABLE.includes(current.status)) {
@@ -163,7 +163,7 @@ export class AiExtractionService {
         errorMessage: null,
         failedStage: null,
       });
-      await this.insertAttempt(em, job.id, attemptNo, {
+      await this.insertAttempt(em, job, attemptNo, {
         outcome: 'SUCCESS',
         durationMs,
         modelVersion: meta.modelVersion,
@@ -174,7 +174,7 @@ export class AiExtractionService {
       });
     });
     this.logger.info({ jobId: job.id, attemptNo, durationMs, status: 'EXTRACTED' }, 'extracted');
-    await this.enqueueSubmission(job.id);
+    await this.enqueueSubmission(job);
   }
 
   private async handleFailure(
@@ -202,7 +202,7 @@ export class AiExtractionService {
           nextRetryAt: decision.retryAt,
           errorCode: error.code,
         });
-        await this.insertAttempt(em, job.id, attemptNo, {
+        await this.insertAttempt(em, job, attemptNo, {
           ...attempt,
           outcome: 'RETRY_SCHEDULED',
           retryDelayMs: decision.delayMs,
@@ -237,7 +237,7 @@ export class AiExtractionService {
         nextRetryAt: null,
         ...(attempt ? { attemptCount: attempt.attemptNo } : {}),
       });
-      if (attempt) await this.insertAttempt(em, job.id, attempt.attemptNo, attempt.values);
+      if (attempt) await this.insertAttempt(em, job, attempt.attemptNo, attempt.values);
     });
     this.logger.warn({ jobId: job.id, errorCode: code, status: 'FAILED' }, 'extraction failed');
   }
@@ -252,27 +252,33 @@ export class AiExtractionService {
     if (!result.affected) throw new ClaimLostError();
   }
 
+  /** `attemptNo` counts within the job's current manual retry round (T18). */
   private async insertAttempt(
     em: EntityManager,
-    jobId: string,
+    job: DocumentJob,
     attemptNo: number,
     values: AttemptValues,
   ): Promise<void> {
     await em.insert(JobAttempt, {
-      jobId,
+      jobId: job.id,
       stage: 'EXTRACTION',
+      retryRound: job.manualRetryCount,
       attemptNo,
       createdAt: this.clock.now(),
       ...values,
     });
   }
 
-  /** Idempotent: the deterministic job ID means a second add is ignored by BullMQ. */
-  private async enqueueSubmission(jobId: string): Promise<void> {
+  /**
+   * Idempotent within a round: the deterministic job ID means a second add is ignored by BullMQ.
+   * The ID includes the manual retry round once it is above 0 (T18).
+   */
+  private async enqueueSubmission(job: DocumentJob): Promise<void> {
+    const jobId = job.id;
     await this.submissionQueue.add('submit', withCorrelationId<SubmissionJobData>({ jobId }), {
-      jobId: submissionQueueJobId(jobId),
+      jobId: submissionQueueJobId(jobId, job.manualRetryCount),
     });
-    this.logger.info({ jobId }, 'submission enqueued');
+    this.logger.info({ jobId, retryRound: job.manualRetryCount }, 'submission enqueued');
   }
 
   /**

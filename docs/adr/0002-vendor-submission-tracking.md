@@ -101,7 +101,7 @@ An index on (`status`, `sent_at`) lets the future reconciliation feature find ol
 
 ## Follow-ups
 
-1. Reconciliation feature: a periodic job that picks rows left in `SENDING`, checks them against the vendor and resolves them, plus a manual retry endpoint.
+1. Reconciliation feature: a periodic job that picks rows left in `SENDING`, checks them against the vendor and resolves them. (The manual retry endpoint is done: `POST /api/v1/document-jobs/{jobId}/retry`, T18.)
 2. Vendor lookup by idempotency key before resending (option 3).
 3. Daily reconciliation report: our `CONFIRMED` rows vs the vendor's records, matched by key and payload hash (option 4).
 4. Retention policy and encryption for `payload`.

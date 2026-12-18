@@ -2,7 +2,7 @@
 
 - **Depends on:** [T08](T08-get-job-status.md), [T14](T14-extraction-processor.md), [T17](T17-submission-processor.md)
 - **ADRs:** [ADR-0001](../adr/0001-gemini-retry-strategy.md), [ADR-0002](../adr/0002-vendor-submission-tracking.md)
-- **Status:** Not started
+- **Status:** Done
 
 API: `POST /api/v1/document-jobs/{jobId}/retry`, no body.
 
@@ -22,9 +22,9 @@ Gives the `FAILED` states in ADR-0001 and ADR-0002 a way back, such as `AI_DEADL
 
 AC (integration tests, real MySQL and Redis, mock Gemini and mock vendor)
 
-- [ ] Gemini `rate_limit_always` → `FAILED` at `EXTRACTION`; switch the scenario to `success`, retry → `COMPLETED`. `job_attempts` shows round 0 and round 1.
-- [ ] Vendor `5xx_always` → `FAILED` at `SUBMISSION`; switch the vendor to `ok`, retry → `COMPLETED`. Gemini was called once in total, and the vendor has one record (`/__admin/state`).
-- [ ] Two retry requests at the same time → one `202`, one `409`, one new queue entry.
+- [x] Gemini `rate_limit_always` → `FAILED` at `EXTRACTION`; switch the scenario to `success`, retry → `COMPLETED`. `job_attempts` shows round 0 and round 1.
+- [x] Vendor `5xx_always` → `FAILED` at `SUBMISSION`; switch the vendor to `ok`, retry → `COMPLETED`. Gemini was called once in total, and the vendor has one record (`/__admin/state`).
+- [x] Two retry requests at the same time → one `202`, one `409`, one new queue entry.
 
 Unhappy paths
 

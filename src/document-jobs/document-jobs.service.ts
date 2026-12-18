@@ -4,15 +4,24 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { type FindOptionsWhere, QueryFailedError, type Repository } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { withCorrelationId } from '../common/correlation/job-correlation';
 import { AppError } from '../common/errors/app-error';
 import { SAFE_MESSAGES } from '../common/errors/safe-messages';
 import { LOGGER, type AppLogger } from '../common/logging/logger';
 import { AppConfig } from '../config/app-config';
-import { EXTRACTION_QUEUE } from '../queue/queue-names';
+import {
+  EXTRACTION_QUEUE,
+  extractionQueueJobId,
+  SUBMISSION_QUEUE,
+  submissionQueueJobId,
+  type ExtractionJobData,
+  type SubmissionJobData,
+} from '../queue/queue-names';
 import { StorageService } from '../storage/storage.service';
 import { DocumentJob } from './entities/document-job.entity';
+import { isManuallyRetryable, type JobStatus } from './job-status';
 import type { UploadFileType } from './upload-file-type';
 
 export interface CreateJobInput {
@@ -28,12 +37,11 @@ export interface CreateJobResult {
   readonly replayed: boolean;
 }
 
-/** Data of an `extraction` queue job. */
-export interface ExtractionJobData {
-  readonly jobId: string;
+/** Where to put a job back when its enqueue fails: the conditional update that marks it FAILED. */
+interface EnqueueFailure {
+  readonly where: FindOptionsWhere<DocumentJob>;
+  readonly values?: QueryDeepPartialEntity<DocumentJob>;
 }
-
-export const extractionQueueJobId = (jobId: string): string => `extract-${jobId}`;
 
 class EnqueueTimeoutError extends Error {
   readonly code = 'ENQUEUE_TIMEOUT';
@@ -44,6 +52,7 @@ export class DocumentJobsService {
   constructor(
     @InjectRepository(DocumentJob) private readonly jobs: Repository<DocumentJob>,
     @InjectQueue(EXTRACTION_QUEUE) private readonly extractionQueue: Queue,
+    @InjectQueue(SUBMISSION_QUEUE) private readonly submissionQueue: Queue,
     private readonly storage: StorageService,
     private readonly config: AppConfig,
     @Inject(LOGGER) private readonly logger: AppLogger,
@@ -86,7 +95,16 @@ export class DocumentJobsService {
     }
 
     const job = this.jobs.create(values);
-    await this.enqueueExtraction(job);
+    await this.enqueue(
+      job.id,
+      () =>
+        this.extractionQueue.add(
+          'extract',
+          withCorrelationId<ExtractionJobData>({ jobId: job.id }),
+          { jobId: extractionQueueJobId(job.id) },
+        ),
+      { where: { id: job.id, status: 'RECEIVED' } },
+    );
     this.logger.info(
       { jobId: job.id, mimeType: job.mimeType, sizeBytes: job.sizeBytes },
       'document job created',
@@ -98,6 +116,72 @@ export class DocumentJobsService {
   async getJob(jobId: string): Promise<DocumentJob> {
     const job = await this.jobs.findOneBy({ id: jobId });
     if (!job) throw new AppError('JOB_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return job;
+  }
+
+  /**
+   * Manual retry (T18): restarts a FAILED job in a new retry round from the stage that failed.
+   * Extraction (or no stage, when the upload could not be enqueued) goes back to RECEIVED with a
+   * fresh deadline; submission goes back to EXTRACTED and reuses the saved extraction, so Gemini
+   * is not called again and the vendor gets the same Idempotency-Key.
+   *
+   * The update is conditional on FAILED and on the round read here, so of two concurrent
+   * requests exactly one wins and the other gets 409.
+   */
+  async retryJob(jobId: string): Promise<DocumentJob> {
+    const failed = await this.getJob(jobId);
+    if (!isManuallyRetryable(failed)) {
+      throw new AppError('JOB_NOT_RETRYABLE', HttpStatus.CONFLICT);
+    }
+    const fromSubmission = failed.failedStage === 'SUBMISSION';
+    const status: JobStatus = fromSubmission ? 'EXTRACTED' : 'RECEIVED';
+    const round = failed.manualRetryCount + 1;
+
+    // A FAILED job only leaves FAILED through this update, which also moves the round, so
+    // matching the round read above means the error code checked above is still current.
+    const claimed = await this.jobs.update(
+      { id: jobId, status: 'FAILED', manualRetryCount: failed.manualRetryCount },
+      {
+        status,
+        manualRetryCount: round,
+        attemptCount: 0,
+        nextRetryAt: null,
+        errorCode: null,
+        errorMessage: null,
+        failedStage: null,
+        // NULL: the extraction claim sets a new deadline on the first run of this round.
+        ...(fromSubmission ? {} : { extractionDeadlineAt: null }),
+      },
+    );
+    if (!claimed.affected) throw new AppError('JOB_NOT_RETRYABLE', HttpStatus.CONFLICT);
+
+    this.logger.info(
+      {
+        jobId,
+        previousErrorCode: failed.errorCode,
+        failedStage: failed.failedStage,
+        retryRound: round,
+        status,
+      },
+      'manual retry accepted',
+    );
+    const job = await this.getJob(jobId);
+
+    const data = withCorrelationId<ExtractionJobData & SubmissionJobData>({ jobId });
+    await this.enqueue(
+      jobId,
+      () =>
+        fromSubmission
+          ? this.submissionQueue.add('submit', data, { jobId: submissionQueueJobId(jobId, round) })
+          : this.extractionQueue.add('extract', data, {
+              jobId: extractionQueueJobId(jobId, round),
+            }),
+      // The stage is kept, so the next retry still starts where the job failed.
+      {
+        where: { id: jobId, status, manualRetryCount: round },
+        values: { failedStage: failed.failedStage },
+      },
+    );
     return job;
   }
 
@@ -122,40 +206,34 @@ export class DocumentJobsService {
   }
 
   /**
-   * On failure the job becomes FAILED / QUEUE_UNAVAILABLE (no stage), so no job is left in
-   * RECEIVED without a queue entry, and the client gets 503. If an add that timed out reaches
-   * Redis later, the worker skips it because the job is no longer RECEIVED.
+   * On failure the job becomes FAILED / QUEUE_UNAVAILABLE through `failure`'s conditional
+   * update, so no job is left waiting without a queue entry, and the client gets 503. If an add
+   * that timed out reaches Redis later, the worker skips it because the job is no longer claimable.
    */
-  private async enqueueExtraction(job: DocumentJob): Promise<void> {
+  private async enqueue(
+    jobId: string,
+    add: () => Promise<unknown>,
+    failure: EnqueueFailure,
+  ): Promise<void> {
     const startedAt = performance.now();
     try {
-      await this.withTimeout(
-        this.extractionQueue.add(
-          'extract',
-          withCorrelationId<ExtractionJobData>({ jobId: job.id }),
-          {
-            jobId: extractionQueueJobId(job.id),
-          },
-        ),
-      );
+      await this.withTimeout(add());
     } catch (error) {
       this.logger.error(
         {
-          jobId: job.id,
+          jobId,
           errorCode: 'QUEUE_UNAVAILABLE',
           cause: errorCode(error),
           durationMs: Math.round(performance.now() - startedAt),
         },
         'enqueue failed, job marked FAILED',
       );
-      await this.jobs.update(
-        { id: job.id, status: 'RECEIVED' },
-        {
-          status: 'FAILED',
-          errorCode: 'QUEUE_UNAVAILABLE',
-          errorMessage: SAFE_MESSAGES.QUEUE_UNAVAILABLE,
-        },
-      );
+      await this.jobs.update(failure.where, {
+        status: 'FAILED',
+        errorCode: 'QUEUE_UNAVAILABLE',
+        errorMessage: SAFE_MESSAGES.QUEUE_UNAVAILABLE,
+        ...failure.values,
+      });
       throw new AppError('SERVICE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE, { cause: error });
     }
   }

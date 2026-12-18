@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { SAFE_MESSAGES } from '../../common/errors/safe-messages';
 import type { DocumentJob } from '../entities/document-job.entity';
 import { JOB_STAGES, type JobStage } from '../entities/job-enums';
-import { JOB_STATUSES, type JobStatus } from '../job-status';
+import { isManuallyRetryable, JOB_STATUSES, type JobStatus } from '../job-status';
 
 export class JobErrorDto {
   @ApiProperty({ example: 'QUEUE_UNAVAILABLE' })
@@ -72,6 +72,13 @@ export class JobStatusResponseDto {
     description: 'Vendor reference, present only when COMPLETED.',
   })
   vendorReference!: string | null;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'True only for a FAILED job that `POST /api/v1/document-jobs/{jobId}/retry` would accept.',
+  })
+  retryable!: boolean;
 }
 
 const EXTRACTED_STATUSES: ReadonlySet<JobStatus> = new Set([
@@ -112,5 +119,6 @@ export function toJobStatusResponse(job: DocumentJob): JobStatusResponseDto {
     error: toJobError(job.errorCode),
     extraction: hasExtraction(job) ? (job.extractionResult ?? null) : null,
     vendorReference: job.status === 'COMPLETED' ? job.vendorReference : null,
+    retryable: isManuallyRetryable(job),
   };
 }

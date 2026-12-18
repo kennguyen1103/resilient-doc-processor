@@ -24,6 +24,8 @@ export const SAFE_MESSAGES = {
   // Job status (T08)
   INVALID_JOB_ID: 'The job ID must be a UUID.',
   JOB_NOT_FOUND: 'No job exists with this ID.',
+  // Manual retry (T18)
+  JOB_NOT_RETRYABLE: 'The job cannot be retried in its current state.',
   // Extraction (T14, ADR-0001). Generic on purpose: upstream text names internal settings.
   AI_RATE_LIMITED: 'The extraction service is rate limited. Retry the job later.',
   AI_QUOTA_EXHAUSTED: 'The extraction service quota is exhausted. Retry the job later.',

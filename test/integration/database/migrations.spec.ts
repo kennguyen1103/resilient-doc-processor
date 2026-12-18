@@ -84,7 +84,7 @@ describe('database migrations', () => {
     expect(await dataSource.showMigrations()).toBe(false);
   });
 
-  it('creates the keys and indexes from T05 and T07', async () => {
+  it('creates the keys and indexes from T05, T07 and T18', async () => {
     expect(await indexes('document_jobs')).toEqual({
       PRIMARY: 'UNIQUE(id)',
       uq_document_jobs_idempotency_key: 'UNIQUE(idempotency_key)',
@@ -93,7 +93,7 @@ describe('database migrations', () => {
     });
     expect(await indexes('job_attempts')).toEqual({
       PRIMARY: 'UNIQUE(id)',
-      uq_job_attempts_job_stage_attempt: 'UNIQUE(job_id,stage,attempt_no)',
+      uq_job_attempts_job_stage_round_attempt: 'UNIQUE(job_id,stage,retry_round,attempt_no)',
     });
     expect(await indexes('vendor_submissions')).toEqual({
       PRIMARY: 'UNIQUE(id)',
@@ -118,6 +118,34 @@ describe('database migrations', () => {
     const checksum = randomBytes(32).toString('hex');
     await insertJob(randomUUID(), null, checksum);
     await expect(insertJob(randomUUID(), null, checksum)).rejects.toThrow(/Duplicate entry/);
+  });
+
+  it('numbers attempts per manual retry round (T18)', async () => {
+    const jobId = randomUUID();
+    await insertJob(jobId, null);
+    const [job]: { manual_retry_count: number }[] = await dataSource.query(
+      'SELECT manual_retry_count FROM document_jobs WHERE id = ?',
+      [jobId],
+    );
+    expect(job.manual_retry_count).toBe(0);
+    const attempt = (round: number | undefined, attemptNo: number): Promise<unknown> =>
+      round === undefined
+        ? dataSource.query(
+            `INSERT INTO job_attempts (job_id, stage, attempt_no, outcome)
+             VALUES (?, 'EXTRACTION', ?, 'FAILED')`,
+            [jobId, attemptNo],
+          )
+        : dataSource.query(
+            `INSERT INTO job_attempts (job_id, stage, retry_round, attempt_no, outcome)
+             VALUES (?, 'EXTRACTION', ?, ?, 'FAILED')`,
+            [jobId, round, attemptNo],
+          );
+    await attempt(undefined, 1); // round defaults to 0
+    await attempt(1, 1);
+    await expect(attempt(0, 1)).rejects.toThrow(/Duplicate entry/);
+    await expect(attempt(1, 1)).rejects.toThrow(/Duplicate entry/);
+    // Rows of rounds above 0 cannot be folded back into the old key; down() needs them gone.
+    await dataSource.query('DELETE FROM job_attempts WHERE job_id = ?', [jobId]);
   });
 
   it('keeps one row per send in vendor_submissions and enforces the job FK', async () => {

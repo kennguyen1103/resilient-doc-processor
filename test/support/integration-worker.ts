@@ -14,11 +14,14 @@ import { AiExtractionProcessor } from '../../src/ai-extraction/ai-extraction.pro
 import { WorkerModule } from '../../src/app/worker.module';
 import { LOGGER } from '../../src/common/logging/logger';
 import { AppConfig, loadConfig } from '../../src/config/app-config';
-import { extractionQueueJobId } from '../../src/document-jobs/document-jobs.service';
 import { DocumentJob } from '../../src/document-jobs/entities/document-job.entity';
 import type { JobStatus } from '../../src/document-jobs/job-status';
 import { buildQueueOptions } from '../../src/queue/queue-options';
-import { EXTRACTION_QUEUE, SUBMISSION_QUEUE } from '../../src/queue/queue-names';
+import {
+  EXTRACTION_QUEUE,
+  extractionQueueJobId,
+  SUBMISSION_QUEUE,
+} from '../../src/queue/queue-names';
 import { StorageService } from '../../src/storage/storage.service';
 import { VendorSubmissionProcessor } from '../../src/vendor-submission/vendor-submission.processor';
 import { createCapturingLogger } from './log-capture';
@@ -31,10 +34,15 @@ export interface TestWorkerOptions {
   vendor?: Partial<MockVendorSettings>;
   /** false: stop the `submission` consumer, so extraction tests can observe EXTRACTED. */
   runSubmission?: boolean;
+  /** BullMQ prefix; default a fresh one. Pass the same one to `startApi` to share the queues. */
+  prefix?: string;
 }
 
 export interface TestWorker {
   moduleRef: TestingModule;
+  /** The worker's config; tests may change `gemini.mock` at runtime (read on every call). */
+  config: AppConfig;
+  prefix: string;
   /** The mock vendor the worker submits to (`VENDOR_BASE_URL`); may be closed and re-listened. */
   vendor: ReturnType<typeof createMockVendorServer>;
   vendorPort: number;
@@ -72,7 +80,7 @@ export async function startWorker(
     VENDOR_BASE_URL: vendorBaseUrl,
     ...env,
   });
-  const prefix = `it-${randomUUID()}`;
+  const prefix = options.prefix ?? `it-${randomUUID()}`;
   const moduleRef = await Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(AppConfig)
     .useValue(config)
@@ -127,6 +135,8 @@ export async function startWorker(
 
   return {
     moduleRef,
+    config,
+    prefix,
     vendor,
     vendorPort,
     db,

@@ -4,8 +4,7 @@ import { DelayedError, type Job } from 'bullmq';
 import { runInJobContext, type CorrelatedJobData } from '../common/correlation/job-correlation';
 import { LOGGER, type AppLogger } from '../common/logging/logger';
 import { AppConfig } from '../config/app-config';
-import type { ExtractionJobData } from '../document-jobs/document-jobs.service';
-import { EXTRACTION_QUEUE } from '../queue/queue-names';
+import { EXTRACTION_QUEUE, type ExtractionJobData } from '../queue/queue-names';
 import { startWorker } from '../queue/start-worker';
 import { AiExtractionService } from './ai-extraction.service';
 

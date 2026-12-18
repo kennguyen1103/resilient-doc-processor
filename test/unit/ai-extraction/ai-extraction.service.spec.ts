@@ -36,6 +36,7 @@ function jobRow(values: Partial<DocumentJob> = {}): DocumentJob {
     mimeType: 'application/pdf',
     storagePath: 'file.pdf',
     attemptCount: 0,
+    manualRetryCount: 0,
     extractionDeadlineAt: at(15 * 60 * 1000),
     ...values,
   } as DocumentJob;
@@ -111,6 +112,7 @@ describe('AiExtractionService', () => {
       expect.objectContaining({
         jobId: JOB_ID,
         stage: 'EXTRACTION',
+        retryRound: 0,
         attemptNo: 1,
         outcome: 'SUCCESS',
         modelVersion: 'gemini-3.8-flash',
@@ -236,6 +238,33 @@ describe('AiExtractionService', () => {
     });
     expect(t.jobs.createQueryBuilder).not.toHaveBeenCalled();
     expect(t.extractor.extract).not.toHaveBeenCalled();
+  });
+
+  it('in a manual retry round, records the round and enqueues submit-<jobId>-r<n> (T18)', async () => {
+    const t = setup({
+      before: jobRow({ status: 'RECEIVED', manualRetryCount: 2, extractionDeadlineAt: null }),
+      claimed: jobRow({ manualRetryCount: 2, attemptCount: 0 }),
+    });
+    await expect(t.service.process(JOB_ID)).resolves.toEqual({ action: 'done' });
+    expect(t.extractor.extract).toHaveBeenCalledWith(expect.anything(), {
+      timeoutMs: expect.any(Number),
+      context: { jobId: JOB_ID, attemptNo: 1 },
+    });
+    expect(t.em.insert).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ stage: 'EXTRACTION', retryRound: 2, attemptNo: 1 }),
+    );
+    expect(t.queue.add).toHaveBeenCalledWith('submit', expect.anything(), {
+      jobId: `submit-${JOB_ID}-r2`,
+    });
+  });
+
+  it('re-enqueues an already EXTRACTED job with the ID of its round', async () => {
+    const t = setup({ before: jobRow({ status: 'EXTRACTED', manualRetryCount: 1 }) });
+    await t.service.process(JOB_ID);
+    expect(t.queue.add).toHaveBeenCalledWith('submit', expect.anything(), {
+      jobId: `submit-${JOB_ID}-r1`,
+    });
   });
 
   it.each(['FAILED', 'SUBMITTING', 'COMPLETED'] as const)(

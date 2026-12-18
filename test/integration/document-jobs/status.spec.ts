@@ -62,6 +62,7 @@ describe('GET /api/v1/document-jobs/:jobId (integration)', () => {
       error: null,
       extraction: null,
       vendorReference: null,
+      retryable: false,
     });
 
     const steps: { values: Record<string, unknown>; expected: Record<string, unknown> }[] = [
@@ -122,6 +123,7 @@ describe('GET /api/v1/document-jobs/:jobId (integration)', () => {
         message: 'The job could not be queued for processing. Retry the job later.',
       },
       extraction: null,
+      retryable: true,
     });
     expect(JSON.stringify(res.body)).not.toContain('ECONNREFUSED');
   });

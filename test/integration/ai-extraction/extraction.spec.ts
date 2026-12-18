@@ -1,8 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { SAFE_MESSAGES } from '../../../src/common/errors/safe-messages';
-import { extractionQueueJobId } from '../../../src/document-jobs/document-jobs.service';
 import type { JobAttempt } from '../../../src/document-jobs/entities/job-attempt.entity';
-import { submissionQueueJobId } from '../../../src/queue/queue-names';
+import { extractionQueueJobId, submissionQueueJobId } from '../../../src/queue/queue-names';
 import { startWorker, type TestWorker } from '../../support/integration-worker';
 
 /**
