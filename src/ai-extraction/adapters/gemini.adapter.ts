@@ -11,18 +11,16 @@ import type {
 } from '../ports/document-extraction.port';
 import {
   classifyGeminiHttpError,
+  type ClassifyOptions,
   geminiNetworkError,
   geminiTimeoutError,
 } from './gemini-error-classifier';
 import { buildGenerateContentRequest } from './gemini-request';
-import { parseGeminiResponse } from './gemini-response';
-
-interface RawResponse {
-  readonly status: number;
-  readonly headers: Headers;
-  /** Parsed JSON, or the raw text when the body is not JSON. */
-  readonly body: unknown;
-}
+import {
+  geminiCallTimeoutMs,
+  interpretGeminiResponse,
+  type GeminiRawResponse,
+} from './gemini-response';
 
 /**
  * Real Gemini adapter (ADR-0001, ADR-0003): one REST call per `extract()`, no retries (the
@@ -41,14 +39,12 @@ export class GeminiAdapter implements DocumentExtractionPort, OnApplicationBoots
 
   async extract(input: ExtractionInput, options: ExtractOptions): Promise<ExtractionResult> {
     const { model, baseUrl, callTimeoutMs } = this.config.gemini;
-    const timeoutMs = Math.max(1, Math.min(options.timeoutMs, callTimeoutMs));
     const response = await this.send(
       `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
       { method: 'POST', body: JSON.stringify(buildGenerateContentRequest(input)) },
-      timeoutMs,
+      geminiCallTimeoutMs(callTimeoutMs, options),
     );
-    if (response.status < 200 || response.status >= 300) throw this.classify(response);
-    return parseGeminiResponse(response.body);
+    return interpretGeminiResponse(response, this.classifyOptions());
   }
 
   /**
@@ -86,7 +82,11 @@ export class GeminiAdapter implements DocumentExtractionPort, OnApplicationBoots
     }
   }
 
-  private async send(url: string, init: RequestInit, timeoutMs: number): Promise<RawResponse> {
+  private async send(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number,
+  ): Promise<GeminiRawResponse> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -109,11 +109,12 @@ export class GeminiAdapter implements DocumentExtractionPort, OnApplicationBoots
     }
   }
 
-  private classify(response: RawResponse): ClassifiedAiError {
-    return classifyGeminiHttpError(response, {
-      retryDelaySafetyMs: this.config.gemini.retryDelaySafetyMs,
-      now: this.clock.now(),
-    });
+  private classify(response: GeminiRawResponse): ClassifiedAiError {
+    return classifyGeminiHttpError(response, this.classifyOptions());
+  }
+
+  private classifyOptions(): ClassifyOptions {
+    return { retryDelaySafetyMs: this.config.gemini.retryDelaySafetyMs, now: this.clock.now() };
   }
 }
 

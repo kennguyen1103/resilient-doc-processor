@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { formatExtractionIssues, validateExtraction } from '../ai-extraction.schema';
-import type { ExtractionMeta, ExtractionResult } from '../ports/document-extraction.port';
+import type {
+  ExtractionMeta,
+  ExtractionResult,
+  ExtractOptions,
+} from '../ports/document-extraction.port';
 import { ClassifiedAiError } from '../ports/ai-error';
+import {
+  classifyGeminiHttpError,
+  type ClassifyOptions,
+  type GeminiHttpFailure,
+} from './gemini-error-classifier';
 
 /**
  * Turns a 200 `generateContent` body into an `ExtractionResult` (ADR-0001, "Validating a 200
@@ -44,6 +53,28 @@ const responseSchema = z.looseObject({
 /** A truncated answer may succeed on retry; every other non-STOP reason is a refusal. */
 const RETRYABLE_FINISH_REASONS = new Set(['MAX_TOKENS']);
 const ENUM_VALUE = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+/** A `generateContent` HTTP response: what `GeminiAdapter` receives and `MockGeminiAdapter` replays. */
+export type GeminiRawResponse = GeminiHttpFailure;
+
+/**
+ * The one path from an HTTP response to a result, shared by the real and the mock adapter:
+ * non-2xx goes through the error classifier, 2xx through `parseGeminiResponse`.
+ */
+export function interpretGeminiResponse(
+  response: GeminiRawResponse,
+  options: ClassifyOptions,
+): ExtractionResult {
+  if (response.status < 200 || response.status >= 300) {
+    throw classifyGeminiHttpError(response, options);
+  }
+  return parseGeminiResponse(response.body);
+}
+
+/** The per-call timeout: the caller's (already capped by the stage deadline), never above GEMINI_CALL_TIMEOUT_MS. */
+export function geminiCallTimeoutMs(callTimeoutMs: number, options: ExtractOptions): number {
+  return Math.max(1, Math.min(options.timeoutMs, callTimeoutMs));
+}
 
 export function parseGeminiResponse(body: unknown): ExtractionResult {
   const parsed = responseSchema.safeParse(body);

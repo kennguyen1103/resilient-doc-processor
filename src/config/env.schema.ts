@@ -26,6 +26,18 @@ const nonNegativeInt = () =>
     .min(0, { error: NON_NEGATIVE_INT_RULE });
 const requiredString = () => z.string({ error: 'is required' }).min(1, { error: 'is required' });
 
+/** Scenarios of the mock Gemini adapter (ADR-0003); used only when GEMINI_MODE=mock. */
+export const MOCK_GEMINI_SCENARIOS = [
+  'success',
+  'rate_limit_then_success',
+  'rate_limit_always',
+  'daily_quota_exhausted',
+  'unavailable_then_success',
+  'invalid_response',
+  'placeholder_values',
+  'slow',
+] as const;
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -49,6 +61,18 @@ export const envSchema = z
     GEMINI_CALL_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(180_000),
     // Added to RetryInfo.retryDelay, which Gemini truncates to whole seconds.
     GEMINI_RETRY_DELAY_SAFETY_MS: nonNegativeInt().default(1000),
+    // Mock Gemini adapter (GEMINI_MODE=mock). An unknown scenario stops the process at startup.
+    MOCK_GEMINI_SCENARIO: z
+      .enum(MOCK_GEMINI_SCENARIOS, {
+        error: `must be one of ${MOCK_GEMINI_SCENARIOS.join(', ')}`,
+      })
+      .default('success'),
+    // *_then_success scenarios fail attempts 1..N (attempt number stored in MySQL).
+    MOCK_GEMINI_FAILURES: nonNegativeInt().default(3),
+    // RetryInfo.retryDelay sent with the simulated 429, in seconds.
+    MOCK_GEMINI_RETRY_DELAY_S: nonNegativeInt().default(13),
+    // Simulated response time of every mock call.
+    MOCK_GEMINI_LATENCY_MS: nonNegativeInt().default(200),
     DB_HOST: requiredString().default('localhost'),
     DB_PORT: port().default(3306),
     DB_USER: requiredString().default('docproc'),

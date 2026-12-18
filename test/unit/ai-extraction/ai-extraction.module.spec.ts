@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { GeminiAdapter } from '../../../src/ai-extraction/adapters/gemini.adapter';
+import { MockGeminiAdapter } from '../../../src/ai-extraction/adapters/mock-gemini.adapter';
 import { AIExtractionModule } from '../../../src/ai-extraction/ai-extraction.module';
 import { DOCUMENT_EXTRACTION_PORT } from '../../../src/ai-extraction/ports/document-extraction.port';
 import { ClockModule } from '../../../src/common/clock';
@@ -8,12 +9,15 @@ import { AppConfig } from '../../../src/config/app-config';
 import { AppConfigModule } from '../../../src/config/config.module';
 import { testConfig } from '../../support/test-config';
 
-function compile(env: NodeJS.ProcessEnv) {
+function compile(
+  env: NodeJS.ProcessEnv,
+  config: AppConfig = testConfig({ LOG_LEVEL: 'silent', ...env }),
+) {
   return Test.createTestingModule({
     imports: [AppConfigModule, ClockModule, LoggingModule.forRoot('worker'), AIExtractionModule],
   })
     .overrideProvider(AppConfig)
-    .useValue(testConfig({ LOG_LEVEL: 'silent', ...env }))
+    .useValue(config)
     .compile();
 }
 
@@ -45,7 +49,15 @@ describe('AIExtractionModule', () => {
     }
   });
 
-  it('binds no adapter yet when GEMINI_MODE=mock (MockGeminiAdapter comes in T13)', async () => {
-    expect(await portFor({ GEMINI_MODE: 'mock' })).toBeNull();
+  it('binds the port to MockGeminiAdapter when GEMINI_MODE=mock', async () => {
+    const port = await portFor({ GEMINI_MODE: 'mock' });
+    expect(port).toBeInstanceOf(MockGeminiAdapter);
+  });
+
+  it('refuses the mock adapter in production even if the config check was bypassed', async () => {
+    const config = { ...testConfig({ LOG_LEVEL: 'silent' }), nodeEnv: 'production' } as AppConfig;
+    await expect(compile({}, config)).rejects.toThrow(
+      'GEMINI_MODE=mock is not allowed when NODE_ENV=production',
+    );
   });
 });

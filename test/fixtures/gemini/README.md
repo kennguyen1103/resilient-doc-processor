@@ -23,5 +23,10 @@ and a response schema with the extraction fields (without `taxAmount`):
 | `429-per-day-quota.json`      | synthetic | `quotaId` assumed by analogy with the per-minute one (ADR-0001)            |
 | `200-model-get.json`          | synthetic | `GET models/{model}` was not captured                                      |
 
+`src/ai-extraction/adapters/mock-gemini-responses.ts` holds verbatim copies of `200-success`,
+`200-placeholder-values`, `429-rate-limited`, `429-per-day-quota` and `503-unavailable` for
+`MockGeminiAdapter` (application code cannot read `test/`). `mock-gemini.adapter.spec.ts` fails if
+they drift: update both when a fixture changes.
+
 Replace the derived and synthetic files with captures when they are seen on the live API.
 The captures contain response headers only; never add request headers (they carry the API key).

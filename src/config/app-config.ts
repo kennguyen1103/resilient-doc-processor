@@ -1,8 +1,9 @@
-import { envSchema } from './env.schema';
+import { envSchema, type MOCK_GEMINI_SCENARIOS } from './env.schema';
 
 export type NodeEnv = 'development' | 'test' | 'production';
 export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 export type GeminiMode = 'real' | 'mock';
+export type MockGeminiScenario = (typeof MOCK_GEMINI_SCENARIOS)[number];
 
 /**
  * Validated application configuration. Also the DI token: inject `AppConfig` in services,
@@ -23,6 +24,16 @@ export abstract class AppConfig {
     readonly callTimeoutMs: number;
     /** Added to `RetryInfo.retryDelay`, which is truncated to whole seconds. */
     readonly retryDelaySafetyMs: number;
+    /** Settings of the mock adapter, used only when `mode` is `mock`. */
+    readonly mock: {
+      readonly scenario: MockGeminiScenario;
+      /** `*_then_success` scenarios fail attempts 1..failures. */
+      readonly failures: number;
+      /** `RetryInfo.retryDelay` of the simulated 429. */
+      readonly retryDelaySeconds: number;
+      /** Simulated response time of every call. */
+      readonly latencyMs: number;
+    };
   };
   abstract readonly db: {
     readonly host: string;
@@ -92,6 +103,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       baseUrl: e.GEMINI_BASE_URL.replace(/\/+$/, ''),
       callTimeoutMs: e.GEMINI_CALL_TIMEOUT_MS,
       retryDelaySafetyMs: e.GEMINI_RETRY_DELAY_SAFETY_MS,
+      mock: {
+        scenario: e.MOCK_GEMINI_SCENARIO,
+        failures: e.MOCK_GEMINI_FAILURES,
+        retryDelaySeconds: e.MOCK_GEMINI_RETRY_DELAY_S,
+        latencyMs: e.MOCK_GEMINI_LATENCY_MS,
+      },
     },
     db: {
       host: e.DB_HOST,

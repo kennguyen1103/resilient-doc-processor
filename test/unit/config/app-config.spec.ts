@@ -26,6 +26,7 @@ describe('loadConfig', () => {
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
         callTimeoutMs: 180000,
         retryDelaySafetyMs: 1000,
+        mock: { scenario: 'success', failures: 3, retryDelaySeconds: 13, latencyMs: 200 },
       },
       db: {
         host: 'localhost',
@@ -184,6 +185,44 @@ describe('loadConfig', () => {
       'GEMINI_BASE_URL: must be an http(s) URL',
       'GEMINI_CALL_TIMEOUT_MS: must be a positive integer',
       'GEMINI_RETRY_DELAY_SAFETY_MS: must be a non-negative integer',
+    ]);
+  });
+
+  it('parses the mock Gemini settings', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      MOCK_GEMINI_SCENARIO: 'rate_limit_then_success',
+      MOCK_GEMINI_FAILURES: '0',
+      MOCK_GEMINI_RETRY_DELAY_S: '2',
+      MOCK_GEMINI_LATENCY_MS: '0',
+    });
+    expect(config.gemini.mock).toEqual({
+      scenario: 'rate_limit_then_success',
+      failures: 0,
+      retryDelaySeconds: 2,
+      latencyMs: 0,
+    });
+  });
+
+  it('refuses an unknown MOCK_GEMINI_SCENARIO and lists the valid names (worker exits)', () => {
+    expect(problemsFor({ MOCK_GEMINI_SCENARIO: 'rate_limit_sometimes' })).toEqual([
+      'MOCK_GEMINI_SCENARIO: must be one of success, rate_limit_then_success, ' +
+        'rate_limit_always, daily_quota_exhausted, unavailable_then_success, ' +
+        'invalid_response, placeholder_values, slow',
+    ]);
+  });
+
+  it('rejects negative or fractional mock Gemini knobs', () => {
+    expect(
+      problemsFor({
+        MOCK_GEMINI_FAILURES: '-1',
+        MOCK_GEMINI_RETRY_DELAY_S: '1.5',
+        MOCK_GEMINI_LATENCY_MS: 'fast',
+      }),
+    ).toEqual([
+      'MOCK_GEMINI_FAILURES: must be a non-negative integer',
+      'MOCK_GEMINI_RETRY_DELAY_S: must be a non-negative integer',
+      'MOCK_GEMINI_LATENCY_MS: must be a non-negative integer',
     ]);
   });
 

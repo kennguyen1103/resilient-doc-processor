@@ -2,7 +2,7 @@
 
 - **Depends on:** [T10](T10-core-domain-ports-and-errors.md), [T12](T12-gemini-adapter.md) (error classifier, response parser, `GeminiAdapter` for the real branch)
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
 `src/ai-extraction/adapters/mock-gemini.adapter.ts`: `MockGeminiAdapter` implements `DocumentExtractionPort`.
 
@@ -12,4 +12,4 @@ Scenarios (`MOCK_GEMINI_SCENARIO`): `success`, `rate_limit_then_success`, `rate_
 
 AC
 
-- [ ] Unknown scenario name stops the worker at startup with the list of valid names.
+- [x] Unknown scenario name stops the worker at startup with the list of valid names.
