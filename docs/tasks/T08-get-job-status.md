@@ -2,7 +2,7 @@
 
 - **Depends on:** [T07](T07-upload-a-document.md)
 - **ADRs:** none
-- **Status:** Not started
+- **Status:** Done
 
 API: `GET /api/v1/document-jobs/{jobId}`
 
@@ -28,7 +28,7 @@ Response `200`:
 
 AC
 
-- [ ] Status reflects each stage while a job moves through the pipeline.
+- [x] Status reflects each stage while a job moves through the pipeline.
 
 Unhappy paths
 

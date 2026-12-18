@@ -20,6 +20,7 @@ const EXE = Buffer.from('MZ\x90\x00\x03\x00\x00\x00', 'latin1');
 describe('POST /api/v1/document-jobs', () => {
   let app: INestApplication;
   const createJob = jest.fn();
+  const getJob = jest.fn();
 
   beforeAll(async () => {
     const moduleRef = await withTestInfrastructure(
@@ -27,7 +28,7 @@ describe('POST /api/v1/document-jobs', () => {
       testConfig({ MAX_UPLOAD_BYTES: String(MAX_BYTES) }),
     )
       .overrideProvider(DocumentJobsService)
-      .useValue({ createJob })
+      .useValue({ createJob, getJob })
       .overrideProvider(LOGGER)
       .useValue(createCapturingLogger('api').logger)
       .compile();
@@ -154,5 +155,72 @@ describe('POST /api/v1/document-jobs', () => {
       error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' },
     });
     expect(JSON.stringify(res.body)).not.toContain('ECONNREFUSED');
+  });
+
+  describe('GET /api/v1/document-jobs/:jobId', () => {
+    const get = (id: string) => request(app.getHttpServer()).get(`${URL}/${id}`);
+
+    beforeEach(() => {
+      getJob.mockReset().mockResolvedValue(
+        Object.assign(new DocumentJob(), {
+          id: JOB_ID,
+          status: 'COMPLETED',
+          createdAt: new Date('2026-12-18T10:00:00.000Z'),
+          updatedAt: new Date('2026-12-18T10:02:00.000Z'),
+          attemptCount: 1,
+          nextRetryAt: null,
+          failedStage: null,
+          errorCode: null,
+          errorMessage: null,
+          extractionResult: { invoiceNumber: 'INV-1' },
+          vendorReference: 'VND-9',
+        }),
+      );
+    });
+
+    it('returns 200 with the job status', async () => {
+      const res = await get(JOB_ID);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        jobId: JOB_ID,
+        status: 'COMPLETED',
+        createdAt: '2026-12-18T10:00:00.000Z',
+        updatedAt: '2026-12-18T10:02:00.000Z',
+        attemptCount: 1,
+        nextRetryAt: null,
+        failedStage: null,
+        error: null,
+        extraction: { invoiceNumber: 'INV-1' },
+        vendorReference: 'VND-9',
+      });
+      expect(getJob).toHaveBeenCalledWith(JOB_ID);
+    });
+
+    it('accepts an uppercase UUID and looks it up lowercased', async () => {
+      const res = await get('ABCDEF12-3456-4789-8ABC-DEF012345678');
+      expect(res.status).toBe(200);
+      expect(getJob).toHaveBeenCalledWith('abcdef12-3456-4789-8abc-def012345678');
+    });
+
+    it.each(['not-a-uuid', '123', `${JOB_ID}x`, `${JOB_ID.slice(0, -1)}g`])(
+      'rejects %p with 400 INVALID_JOB_ID',
+      async (id) => {
+        const res = await get(id);
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({
+          error: { code: 'INVALID_JOB_ID', message: 'The job ID must be a UUID.' },
+        });
+        expect(getJob).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns 404 JOB_NOT_FOUND for an unknown job', async () => {
+      getJob.mockRejectedValue(new AppError('JOB_NOT_FOUND', 404));
+      const res = await get(JOB_ID);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({
+        error: { code: 'JOB_NOT_FOUND', message: 'No job exists with this ID.' },
+      });
+    });
   });
 });

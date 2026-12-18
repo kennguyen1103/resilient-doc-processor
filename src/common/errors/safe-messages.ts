@@ -21,6 +21,9 @@ export const SAFE_MESSAGES = {
   INVALID_IDEMPOTENCY_KEY:
     'The Idempotency-Key header must be 1-128 characters of letters, digits, ".", "_", ":" or "-".',
   QUEUE_UNAVAILABLE: 'The job could not be queued for processing. Retry the job later.',
+  // Job status (T08)
+  INVALID_JOB_ID: 'The job ID must be a UUID.',
+  JOB_NOT_FOUND: 'No job exists with this ID.',
 } as const;
 
 export type ErrorCode = keyof typeof SAFE_MESSAGES;

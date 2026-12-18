@@ -211,4 +211,19 @@ describe('DocumentJobsService.createJob', () => {
     const line = capture.lines.find((l) => l.msg === 'enqueue failed, job marked FAILED');
     expect(line).toMatchObject({ errorCode: 'QUEUE_UNAVAILABLE', cause: 'ENQUEUE_TIMEOUT' });
   });
+
+  describe('getJob', () => {
+    it('returns the stored job', async () => {
+      const stored = existingJob();
+      repo.findOneBy.mockResolvedValue(stored);
+      await expect(service.getJob(stored.id)).resolves.toBe(stored);
+      expect(repo.findOneBy).toHaveBeenCalledWith({ id: stored.id });
+    });
+
+    it('throws 404 JOB_NOT_FOUND for an unknown ID', async () => {
+      const error = await service.getJob('44444444-4444-4444-8444-444444444444').catch((e) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect(error).toMatchObject({ code: 'JOB_NOT_FOUND', httpStatus: 404 });
+    });
+  });
 });

@@ -92,6 +92,13 @@ export class DocumentJobsService {
     return { job, replayed: false };
   }
 
+  /** The job as stored in MySQL, the source of truth for its status. */
+  async getJob(jobId: string): Promise<DocumentJob> {
+    const job = await this.jobs.findOneBy({ id: jobId });
+    if (!job) throw new AppError('JOB_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return job;
+  }
+
   private async findExisting(
     idempotencyKey: string | undefined,
     checksum: string,

@@ -1,8 +1,11 @@
 import {
   Controller,
+  Get,
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   UploadedFile,
   UseInterceptors,
@@ -10,6 +13,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AppError } from '../common/errors/app-error';
 import { DocumentJobsService } from './document-jobs.service';
+import { JobStatusResponseDto, toJobStatusResponse } from './dto/job-status-response.dto';
 import { UploadDocumentResponseDto } from './dto/upload-document-response.dto';
 import { UploadErrorsInterceptor } from './upload-errors.interceptor';
 import { fileTypeFromName } from './upload-file-type';
@@ -54,5 +58,21 @@ export class DocumentJobsController {
       idempotencyKey,
     });
     return { jobId: job.id, status: job.status, statusUrl: `/${DOCUMENT_JOBS_PATH}/${job.id}` };
+  }
+
+  /** Current state of a job, read from MySQL. */
+  @Get(':jobId')
+  async getStatus(
+    @Param(
+      'jobId',
+      new ParseUUIDPipe({
+        exceptionFactory: () => new AppError('INVALID_JOB_ID', HttpStatus.BAD_REQUEST),
+      }),
+    )
+    jobId: string,
+  ): Promise<JobStatusResponseDto> {
+    // Job IDs are generated lowercase by randomUUID().
+    const job = await this.documentJobs.getJob(jobId.toLowerCase());
+    return toJobStatusResponse(job);
   }
 }
