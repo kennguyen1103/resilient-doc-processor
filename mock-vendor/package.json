@@ -1,0 +1,12 @@
+{
+  "name": "mock-vendor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone mock of the vendor submission API (T15, ADR-0003). No dependencies.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/main.mts"
+  }
+}

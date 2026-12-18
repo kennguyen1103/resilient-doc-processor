@@ -60,7 +60,7 @@ File storage and the clock are **not** behind ports: they are ordinary injectabl
 ### Scenarios provided
 
 - Gemini (`MOCK_GEMINI_SCENARIO`): `success`, `rate_limit_then_success`, `rate_limit_always`, `daily_quota_exhausted`, `unavailable_then_success`, `invalid_response`, `placeholder_values`, `slow`. Error bodies are copies of responses captured from the live API on 2026-12-17.
-- Vendor (`MOCK_VENDOR_SCENARIO` or `PUT /__admin/scenario`): `ok`, `5xx_then_ok`, `5xx_always`; "down" by stopping the `mock-vendor` container.
+- Vendor (`MOCK_VENDOR_SCENARIO` or `PUT /__admin/scenario`): `ok`, `5xx_then_ok`, `5xx_always`, `rate_limit_then_ok`, `accept_then_timeout`, `reject` (T15); "down" by stopping the `mock-vendor` container.
 
 ## Rejected options
 

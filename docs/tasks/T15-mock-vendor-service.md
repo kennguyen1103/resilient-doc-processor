@@ -2,7 +2,7 @@
 
 - **Depends on:** [T04](T04-docker-image-and-compose.md)
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
 `mock-vendor/` is its own small Node 24 service (no runtime dependencies) with its own `Dockerfile` (`node:24-alpine`), added to Compose on port 4000.
 
@@ -21,4 +21,4 @@ Scenarios (`MOCK_VENDOR_SCENARIO`, also switchable at runtime): `ok`, `5xx_then_
 
 AC
 
-- [ ] `curl` examples for each response are in the README.
+- [x] `curl` examples for each response are in the README.

@@ -1,5 +1,4 @@
 # Local stack. `cp .env.example .env && docker compose up --build`.
-# mock-vendor is added in T15.
 
 x-app: &app
   build: .
@@ -82,6 +81,20 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+
+  # Mock vendor API (T15). Scenarios can also be switched at runtime: PUT /__admin/scenario.
+  # "Vendor down" is `docker compose stop mock-vendor`.
+  mock-vendor:
+    build: ./mock-vendor
+    image: resilient-doc-processor-mock-vendor:local
+    environment:
+      MOCK_VENDOR_PORT: '4000'
+      MOCK_VENDOR_SCENARIO: ${MOCK_VENDOR_SCENARIO:-ok}
+      MOCK_VENDOR_FAILURES: ${MOCK_VENDOR_FAILURES:-3}
+      MOCK_VENDOR_RETRY_AFTER_S: ${MOCK_VENDOR_RETRY_AFTER_S:-2}
+    ports:
+      - '${MOCK_VENDOR_PORT:-4000}:4000'
+    restart: unless-stopped
 
 volumes:
   mysql-data:
