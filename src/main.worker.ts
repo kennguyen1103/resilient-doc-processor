@@ -15,6 +15,10 @@ async function bootstrap(): Promise<void> {
   app.useLogger(new PinoNestLogger(logger));
   app.enableShutdownHooks();
   logger.info({ geminiMode: config.gemini.mode }, 'worker started');
+
+  // Keep the process alive until a shutdown signal, even before queue consumers hold the
+  // event loop open. On SIGTERM/SIGINT Nest's shutdown hooks close the app and exit.
+  setInterval(() => undefined, 1 << 30);
 }
 
 void bootstrap();

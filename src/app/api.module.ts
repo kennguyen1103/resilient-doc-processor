@@ -4,10 +4,11 @@ import { AllExceptionsFilter } from '../common/errors/all-exceptions.filter';
 import { LoggingModule } from '../common/logging/logging.module';
 import { AppConfigModule } from '../config/config.module';
 import { DocumentJobsModule } from '../document-jobs/document-jobs.module';
+import { HealthModule } from '../health/health.module';
 
 /** Root module of the HTTP API process (src/main.api.ts). */
 @Module({
-  imports: [AppConfigModule, LoggingModule.forRoot('api'), DocumentJobsModule],
+  imports: [AppConfigModule, LoggingModule.forRoot('api'), DocumentJobsModule, HealthModule],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })
 export class ApiModule {}

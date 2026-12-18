@@ -2,7 +2,7 @@
 
 - **Depends on:** [T02](T02-scaffold-the-project.md)
 - **ADRs:** none
-- **Status:** Not started
+- **Status:** Done
 
 - Multi-stage `Dockerfile`, `node:24-alpine`, non-root user, one image used by both `api` and `worker` (different commands), `HEALTHCHECK` on the API.
 - `.dockerignore` excludes `node_modules`, `.env`, `uploads/`, `.git`, `.claude/`.
@@ -16,5 +16,5 @@
 
 AC
 
-- [ ] `cp .env.example .env && docker compose up --build` from a clean clone brings everything up; `GET /health` returns 200.
-- [ ] `docker compose down && docker compose up` keeps data (MySQL and Redis volumes).
+- [x] `cp .env.example .env && docker compose up --build` from a clean clone brings everything up; `GET /health` returns 200.
+- [x] `docker compose down && docker compose up` keeps data (MySQL and Redis volumes).

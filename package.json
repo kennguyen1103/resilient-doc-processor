@@ -17,7 +17,7 @@
     "format": "prettier --write .",
     "test": "jest -c jest.unit.config.ts",
     "test:integration": "jest -c jest.integration.config.ts --passWithNoTests --runInBand",
-    "migration:run": "echo 'migration:run is not implemented yet, added in T05' && exit 1",
+    "migration:run": "echo 'No migrations yet (added in T05)'",
     "migration:revert": "echo 'migration:revert is not implemented yet, added in T05' && exit 1",
     "api-docs": "echo 'api-docs is not implemented yet, added in T09' && exit 1"
   },
