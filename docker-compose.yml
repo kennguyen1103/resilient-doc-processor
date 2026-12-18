@@ -11,6 +11,7 @@ x-app: &app
     REDIS_HOST: redis
     REDIS_PORT: '6379'
     UPLOAD_DIR: /app/uploads
+    VENDOR_BASE_URL: http://mock-vendor:4000
 
 services:
   mysql:

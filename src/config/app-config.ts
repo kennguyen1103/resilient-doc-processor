@@ -76,6 +76,12 @@ export abstract class AppConfig {
     /** Random extra (0..this) added on top of a server-provided delay. */
     readonly serverDelayJitterMs: number;
   };
+  abstract readonly vendor: {
+    /** Vendor API origin, without a trailing slash. */
+    readonly baseUrl: string;
+    /** Each vendor call is cancelled after this long. */
+    readonly timeoutMs: number;
+  };
 }
 
 /** Thrown when the environment is invalid. The message lists variable names and rules only. */
@@ -138,6 +144,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       baseDelayMs: e.RETRY_BASE_DELAY_MS,
       maxDelayMs: e.RETRY_MAX_DELAY_MS,
       serverDelayJitterMs: e.RETRY_SERVER_DELAY_JITTER_MS,
+    },
+    vendor: {
+      baseUrl: e.VENDOR_BASE_URL.replace(/\/+$/, ''),
+      timeoutMs: e.VENDOR_TIMEOUT_MS,
     },
   };
 }

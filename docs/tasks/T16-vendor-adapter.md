@@ -2,7 +2,7 @@
 
 - **Depends on:** [T10](T10-core-domain-ports-and-errors.md), [T15](T15-mock-vendor-service.md)
 - **ADRs:** [ADR-0002](../adr/0002-vendor-submission-tracking.md), [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
 - `src/vendor-submission/ports/vendor.port.ts`: token `VENDOR_PORT` and `VendorPort.submit(idempotencyKey, payload, { timeoutMs })`, using our own types.
 - `src/vendor-submission/ports/vendor-error.ts`: `ClassifiedVendorError`, `VENDOR_UNAVAILABLE`, `VENDOR_RATE_LIMITED`, `VENDOR_REJECTED`.
@@ -12,4 +12,4 @@
 
 AC
 
-- [ ] Integration tests start the mock vendor in-process on a random port and cover ok, 409, 422, 5xx, 429 with `Retry-After`, timeout, server stopped.
+- [x] Integration tests start the mock vendor in-process on a random port and cover ok, 409, 422, 5xx, 429 with `Retry-After`, timeout, server stopped.

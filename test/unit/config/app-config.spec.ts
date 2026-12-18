@@ -48,6 +48,7 @@ describe('loadConfig', () => {
       health: { timeoutMs: 2000 },
       upload: { dir: './uploads', maxBytes: 10485760 },
       retry: { baseDelayMs: 2000, maxDelayMs: 300000, serverDelayJitterMs: 3000 },
+      vendor: { baseUrl: 'http://localhost:4000', timeoutMs: 10000 },
     });
   });
 
@@ -91,6 +92,22 @@ describe('loadConfig', () => {
       RETRY_SERVER_DELAY_JITTER_MS: '0',
     });
     expect(config.retry).toEqual({ baseDelayMs: 50, maxDelayMs: 1000, serverDelayJitterMs: 0 });
+  });
+
+  it('parses the vendor settings and drops a trailing slash from the base URL', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      VENDOR_BASE_URL: 'http://mock-vendor:4000/',
+      VENDOR_TIMEOUT_MS: '2500',
+    });
+    expect(config.vendor).toEqual({ baseUrl: 'http://mock-vendor:4000', timeoutMs: 2500 });
+  });
+
+  it('rejects invalid vendor settings without echoing the values', () => {
+    expect(problemsFor({ VENDOR_BASE_URL: 'ftp://secret-host', VENDOR_TIMEOUT_MS: '0' })).toEqual([
+      'VENDOR_BASE_URL: must be an http(s) URL',
+      'VENDOR_TIMEOUT_MS: must be a positive integer',
+    ]);
   });
 
   it('parses the Gemini rate limiter settings', () => {

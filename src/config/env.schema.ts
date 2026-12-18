@@ -98,6 +98,12 @@ export const envSchema = z
     RETRY_BASE_DELAY_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
     RETRY_MAX_DELAY_MS: positiveInt(POSITIVE_INT_RULE).default(5 * 60 * 1000),
     RETRY_SERVER_DELAY_JITTER_MS: nonNegativeInt().default(3000),
+    // Vendor API (ADR-0002): the real vendor, or mock-vendor locally and in tests.
+    VENDOR_BASE_URL: z
+      .url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
+      .default('http://localhost:4000'),
+    // Each vendor call is cancelled after this long; the outcome is then unknown and resent.
+    VENDOR_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(10_000),
   })
   // `when: always` runs the cross-field rules even if another variable failed, so the
   // startup error lists every problem at once. The rules only compare known strings.
