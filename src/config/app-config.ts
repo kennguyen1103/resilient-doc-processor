@@ -44,6 +44,14 @@ export abstract class AppConfig {
     readonly dir: string;
     readonly maxBytes: number;
   };
+  abstract readonly retry: {
+    /** First exponential backoff step when the server gave no delay. */
+    readonly baseDelayMs: number;
+    /** Upper bound of every retry delay. */
+    readonly maxDelayMs: number;
+    /** Random extra (0..this) added on top of a server-provided delay. */
+    readonly serverDelayJitterMs: number;
+  };
 }
 
 /** Thrown when the environment is invalid. The message lists variable names and rules only. */
@@ -86,6 +94,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     },
     health: { timeoutMs: e.HEALTH_CHECK_TIMEOUT_MS },
     upload: { dir: e.UPLOAD_DIR, maxBytes: e.MAX_UPLOAD_BYTES },
+    retry: {
+      baseDelayMs: e.RETRY_BASE_DELAY_MS,
+      maxDelayMs: e.RETRY_MAX_DELAY_MS,
+      serverDelayJitterMs: e.RETRY_SERVER_DELAY_JITTER_MS,
+    },
   };
 }
 

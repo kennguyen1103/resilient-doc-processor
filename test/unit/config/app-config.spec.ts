@@ -36,6 +36,7 @@ describe('loadConfig', () => {
       },
       health: { timeoutMs: 2000 },
       upload: { dir: './uploads', maxBytes: 10485760 },
+      retry: { baseDelayMs: 2000, maxDelayMs: 300000, serverDelayJitterMs: 3000 },
     });
   });
 
@@ -69,7 +70,27 @@ describe('loadConfig', () => {
     expect(config.upload).toEqual({ dir: '/app/uploads', maxBytes: 1024 });
   });
 
+  it('parses the retry settings, and allows zero server-delay jitter', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      RETRY_BASE_DELAY_MS: '50',
+      RETRY_MAX_DELAY_MS: '1000',
+      RETRY_SERVER_DELAY_JITTER_MS: '0',
+    });
+    expect(config.retry).toEqual({ baseDelayMs: 50, maxDelayMs: 1000, serverDelayJitterMs: 0 });
+  });
+
+  it('requires RETRY_SERVER_DELAY_JITTER_MS to be a non-negative integer', () => {
+    for (const value of ['abc', '-1', '1.5']) {
+      expect(problemsFor({ RETRY_SERVER_DELAY_JITTER_MS: value })).toEqual([
+        'RETRY_SERVER_DELAY_JITTER_MS: must be a non-negative integer',
+      ]);
+    }
+  });
+
   it.each([
+    'RETRY_BASE_DELAY_MS',
+    'RETRY_MAX_DELAY_MS',
     'QUEUE_JOB_RETENTION_SECONDS',
     'EXTRACTION_CONCURRENCY',
     'SUBMISSION_CONCURRENCY',

@@ -123,7 +123,7 @@ Example with Gemini answering `retryDelay: "13s"` every time: waits of about 14â
 
 ### Configuration
 
-All limits (`RETRY_BASE_DELAY_MS`, `RETRY_MAX_DELAY_MS`, `RETRY_SERVER_DELAY_JITTER_MS`, `GEMINI_RETRY_DELAY_SAFETY_MS`, max attempts, `GEMINI_CALL_TIMEOUT_MS`, `EXTRACTION_DEADLINE_MS`, `EXTRACTION_CONCURRENCY`, `GEMINI_RATE_LIMIT_MAX`, `GEMINI_RATE_LIMIT_WINDOW_MS`) come from environment variables, so tests can shrink the 15-minute deadline to seconds.
+All limits (`RETRY_BASE_DELAY_MS`, `RETRY_MAX_DELAY_MS`, `RETRY_SERVER_DELAY_JITTER_MS`, `GEMINI_RETRY_DELAY_SAFETY_MS`, `VENDOR_MAX_ATTEMPTS`, `GEMINI_CALL_TIMEOUT_MS`, `EXTRACTION_DEADLINE_MS`, `EXTRACTION_CONCURRENCY`, `GEMINI_RATE_LIMIT_MAX`, `GEMINI_RATE_LIMIT_WINDOW_MS`) come from environment variables, so tests can shrink the 15-minute deadline to seconds. The per-code max attempts for extraction are constants (`AI_MAX_ATTEMPTS` in `src/retry/retry-policy.ts`), because they follow from the error classification above rather than from the environment.
 
 ## Rejected options
 
@@ -151,7 +151,7 @@ All limits (`RETRY_BASE_DELAY_MS`, `RETRY_MAX_DELAY_MS`, `RETRY_SERVER_DELAY_JIT
 ## How this is tested
 
 - Unit: `RetryPolicy.decide()` â€” server delay followed with added jitter (even when backoff would be longer), jobs spread apart, cap on long delays, exponential backoff with jitter when no server delay, max attempts, deadline exceeded, non-retryable errors.
-- Unit: parsing of `Retry-After` (seconds and HTTP date), `RetryInfo.retryDelay` (+ margin) and `quotaId`, using the real 429 and 503 bodies captured above.
+- Unit (Gemini adapter, T12): parsing of `Retry-After` (seconds and HTTP date), `RetryInfo.retryDelay` (+ margin) and `quotaId`, using the real 429 and 503 bodies captured above. Provider-specific parsing stays in the adapter; `RetryPolicy` only sees `serverDelayMs`.
 - Failure scenarios with the mock Gemini adapter (bodies copied from the live API): `rate_limit_then_success`, `rate_limit_always`, `daily_quota_exhausted`, `unavailable_then_success`, `invalid_response`, `placeholder_values`, `slow` (with timeouts shortened via env).
 
 ## When to revisit

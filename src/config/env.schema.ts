@@ -18,6 +18,12 @@ const port = () =>
 const positiveInt = (rule: string) =>
   z.coerce.number({ error: rule }).int({ error: rule }).min(1, { error: rule });
 const POSITIVE_INT_RULE = 'must be a positive integer';
+const NON_NEGATIVE_INT_RULE = 'must be a non-negative integer';
+const nonNegativeInt = () =>
+  z.coerce
+    .number({ error: NON_NEGATIVE_INT_RULE })
+    .int({ error: NON_NEGATIVE_INT_RULE })
+    .min(0, { error: NON_NEGATIVE_INT_RULE });
 const requiredString = () => z.string({ error: 'is required' }).min(1, { error: 'is required' });
 
 export const envSchema = z
@@ -51,6 +57,10 @@ export const envSchema = z
     ENQUEUE_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
     UPLOAD_DIR: requiredString().default('./uploads'),
     MAX_UPLOAD_BYTES: positiveInt(POSITIVE_INT_RULE).default(10 * 1024 * 1024),
+    // Retry policy (ADR-0001): backoff base and cap, and jitter added on top of a server delay.
+    RETRY_BASE_DELAY_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
+    RETRY_MAX_DELAY_MS: positiveInt(POSITIVE_INT_RULE).default(5 * 60 * 1000),
+    RETRY_SERVER_DELAY_JITTER_MS: nonNegativeInt().default(3000),
   })
   // `when: always` runs the cross-field rules even if another variable failed, so the
   // startup error lists every problem at once. The rules only compare known strings.

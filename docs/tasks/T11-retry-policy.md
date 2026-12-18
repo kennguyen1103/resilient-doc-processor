@@ -2,7 +2,7 @@
 
 - **Depends on:** [T10](T10-core-domain-ports-and-errors.md)
 - **ADRs:** [ADR-0001](../adr/0001-gemini-retry-strategy.md)
-- **Status:** Not started
+- **Status:** Done
 
 `src/retry/retry-policy.ts` as in ADR-0001, a pure class (injected `Clock` and `random()`) shared by the extraction and submission processors:
 
@@ -13,4 +13,4 @@
 
 AC
 
-- [ ] The 18 existing tests in `retry-policy.spec.ts` pass, including the real 429, 503, 404, 401 and 400 bodies.
+- [x] The 18 tests in `test/unit/retry/retry-policy.spec.ts` pass. Parsing of the real 429, 503, 404, 401 and 400 bodies (`Retry-After`, `RetryInfo.retryDelay`, `quotaId`) is provider-specific and is tested with the Gemini adapter in [T12](T12-gemini-adapter.md).
