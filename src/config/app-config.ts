@@ -16,6 +16,13 @@ export abstract class AppConfig {
     readonly mode: GeminiMode;
     readonly apiKey: string | undefined;
   };
+  abstract readonly db: {
+    readonly host: string;
+    readonly port: number;
+    readonly username: string;
+    readonly password: string;
+    readonly database: string;
+  };
 }
 
 /** Thrown when the environment is invalid. The message lists variable names and rules only. */
@@ -42,6 +49,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     gemini: { mode: e.GEMINI_MODE, apiKey: e.GEMINI_API_KEY },
+    db: {
+      host: e.DB_HOST,
+      port: e.DB_PORT,
+      username: e.DB_USER,
+      password: e.DB_PASSWORD,
+      database: e.DB_NAME,
+    },
   };
 }
 

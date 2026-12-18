@@ -1,8 +1,11 @@
 import { ConfigValidationError, loadConfig } from '../../../src/config/app-config';
 
+/** The only variable without a default. */
+const REQUIRED = { DB_PASSWORD: 'db-secret-pw' };
+
 function problemsFor(env: NodeJS.ProcessEnv): readonly string[] {
   try {
-    loadConfig(env);
+    loadConfig({ ...REQUIRED, ...env });
   } catch (error) {
     if (error instanceof ConfigValidationError) return error.problems;
     throw error;
@@ -11,17 +14,53 @@ function problemsFor(env: NodeJS.ProcessEnv): readonly string[] {
 }
 
 describe('loadConfig', () => {
-  it('applies safe defaults to an empty environment', () => {
-    expect(loadConfig({})).toEqual({
+  it('applies safe defaults when only the required variables are set', () => {
+    expect(loadConfig(REQUIRED)).toEqual({
       nodeEnv: 'development',
       port: 3000,
       logLevel: 'info',
       gemini: { mode: 'mock', apiKey: undefined },
+      db: {
+        host: 'localhost',
+        port: 3306,
+        username: 'docproc',
+        password: 'db-secret-pw',
+        database: 'docproc',
+      },
     });
+  });
+
+  it('parses the MySQL settings', () => {
+    const config = loadConfig({
+      DB_HOST: 'mysql',
+      DB_PORT: '3307',
+      DB_USER: 'app',
+      DB_PASSWORD: 'pw',
+      DB_NAME: 'docs',
+    });
+    expect(config.db).toEqual({
+      host: 'mysql',
+      port: 3307,
+      username: 'app',
+      password: 'pw',
+      database: 'docs',
+    });
+  });
+
+  it('requires DB_PASSWORD, and treats an empty one as missing', () => {
+    expect(problemsFor({ DB_PASSWORD: undefined })).toEqual(['DB_PASSWORD: is required']);
+    expect(problemsFor({ DB_PASSWORD: '' })).toEqual(['DB_PASSWORD: is required']);
+  });
+
+  it.each(['abc', '0', '70000'])('rejects DB_PORT=%s', (port) => {
+    expect(problemsFor({ DB_PORT: port })).toEqual([
+      'DB_PORT: must be an integer between 1 and 65535',
+    ]);
   });
 
   it('parses provided values', () => {
     const config = loadConfig({
+      ...REQUIRED,
       NODE_ENV: 'production',
       PORT: '8080',
       LOG_LEVEL: 'warn',
@@ -63,6 +102,8 @@ describe('loadConfig', () => {
         LOG_LEVEL: 'loud-secret-level',
         GEMINI_MODE: 'turbo-secret-mode',
         GEMINI_API_KEY: 'super-secret-key',
+        DB_PORT: 'db-port-secret',
+        DB_PASSWORD: 'db-password-secret',
       });
     } catch (e) {
       error = e;
@@ -70,7 +111,7 @@ describe('loadConfig', () => {
     expect(error).toBeInstanceOf(ConfigValidationError);
     const message = (error as Error).message;
     expect(message).toMatch(/^Invalid configuration:/);
-    for (const name of ['NODE_ENV', 'PORT', 'LOG_LEVEL', 'GEMINI_MODE']) {
+    for (const name of ['NODE_ENV', 'PORT', 'LOG_LEVEL', 'GEMINI_MODE', 'DB_PORT']) {
       expect(message).toContain(`${name}:`);
     }
     for (const value of [
@@ -79,6 +120,8 @@ describe('loadConfig', () => {
       'loud-secret-level',
       'turbo-secret-mode',
       'super-secret-key',
+      'db-port-secret',
+      'db-password-secret',
     ]) {
       expect(message).not.toContain(value);
     }

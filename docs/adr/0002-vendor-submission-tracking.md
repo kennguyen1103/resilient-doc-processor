@@ -39,27 +39,30 @@ Chosen option: **2 — track every submission, simple first.** Options 3–5 are
 
 ### Table
 
-`vendor_submissions` (one row per job; the idempotency key is the job ID):
+`vendor_submissions` (one row per send; the idempotency key is the job ID, so it repeats on every send of the same job):
 
 | Column | Purpose |
 | --- | --- |
-| `job_id`, `idempotency_key` (unique) | Link to the job; key sent to the vendor |
+| `job_id`, `idempotency_key` (= job ID) | Link to the job; key sent to the vendor |
+| `attempt_no` | Which send of this job the row records; unique per job |
+| `status` | `SENDING`, `CONFIRMED`, `REJECTED` |
 | `payload` (JSON) | Exactly what was sent |
 | `payload_hash` (SHA-256) | Fast comparison during reconciliation |
 | `payload_version` | Version of the mapping from our extraction to the vendor format |
-| `state` | `SENDING`, `CONFIRMED`, `REJECTED` |
-| `vendor_reference`, `last_http_status` | Safe parts of the vendor response |
-| `first_sent_at`, `confirmed_at`, `last_checked_at` | Timeline |
+| `http_status`, `vendor_reference`, `error_code` | Safe parts of the vendor response |
+| `sent_at`, `completed_at` | Timeline |
+
+An index on (`status`, `sent_at`) lets the future reconciliation feature find old rows left in `SENDING`.
 
 ### Flow
 
-1. **Write ahead:** insert the row with `state = SENDING`, payload, hash and version **before** the first HTTP call.
+1. **Write ahead:** before every HTTP call, insert a row with the next `attempt_no`, `status = SENDING`, payload, hash and version.
 2. Call the vendor with `Idempotency-Key: {jobId}`.
-3. **2xx or 409** → `CONFIRMED`, store `vendor_reference` and `confirmed_at`; job → `COMPLETED`.
-4. **4xx other than 409** → `REJECTED`; job → `FAILED` at stage `SUBMISSION`.
-5. **5xx, connection error, timeout** → row stays `SENDING`; the submission stage retries with backoff (same policy shape as ADR-0001, longer delays, no 15-minute deadline).
+3. **2xx or 409** → that row `CONFIRMED`, store `http_status`, `vendor_reference` and `completed_at`; job → `COMPLETED`.
+4. **4xx other than 409** → that row `REJECTED` with `http_status` and `error_code`; job → `FAILED` at stage `SUBMISSION`.
+5. **5xx, connection error, timeout** → that row stays `SENDING`; the submission stage retries with backoff, and the retry writes a new row (same policy shape as ADR-0001, longer delays, no 15-minute deadline).
 6. **Unknown outcomes** (timeout, or a crash after sending): a timeout is retryable, so the normal submission retry resends with the same idempotency key and the vendor either creates the record once or returns the existing reference (409) → `CONFIRMED`. After a crash, BullMQ's stalled-job check re-runs the submission the same way.
-7. If retries are exhausted, the row stays `SENDING` and the job is `FAILED` at stage `SUBMISSION`. **These rows are exactly the input of the future reconciliation feature**; no reconciler runs in this release.
+7. If retries are exhausted, the rows stay `SENDING` and the job is `FAILED` at stage `SUBMISSION`. **These rows are exactly the input of the future reconciliation feature**; no reconciler runs in this release.
 
 ### Data handling
 
@@ -70,7 +73,7 @@ Chosen option: **2 — track every submission, simple first.** Options 3–5 are
 ## Rejected / deferred options
 
 - **Option 1 – no tracking.** Retries would still be safe, but there is no record of the exact payload or send time, so later reconciliation and incident analysis are impossible. Rejected.
-- **Option 3 – vendor lookup before resending.** Cleaner for unknown outcomes and avoids an extra write at the vendor, but depends on the vendor offering a lookup API. **Deferred:** easy to add on top of the same table (`last_checked_at` is already there).
+- **Option 3 – vendor lookup before resending.** Cleaner for unknown outcomes and avoids an extra write at the vendor, but depends on the vendor offering a lookup API. **Deferred:** easy to add on top of the same table, with a `last_checked_at` column added in a later migration.
 - **Option 4 – scheduled batch reconciliation.** Needed in production when money or regulatory reporting depends on the vendor record. Not justified at the current volume; we add it once operations or finance need a regular report. **Deferred.**
 - **Option 5 – transactional outbox.** Removes the gap between saving the extraction result and enqueuing the submission. For now the extraction worker closes that gap on re-run (see ADR-0001). **Deferred.**
 
@@ -81,19 +84,19 @@ Chosen option: **2 — track every submission, simple first.** Options 3–5 are
 - Every submission has a durable record: what was sent, when, and with which mapping version.
 - Unknown outcomes are explicit (rows left in `SENDING`) instead of silent.
 - No duplicates at the vendor, given its idempotency support.
-- A foundation for options 3 and 4 without changing the schema.
+- A foundation for options 3 and 4 that needs at most an added column.
 
 **Negative / trade-offs**
 
 - **Relies on the vendor honouring idempotency keys.** If a real vendor does not, we must add option 3 or deduplicate by a business key such as `documentNumber`.
-- One extra write per submission, and the payload is stored a second time.
+- One extra write per send, and the payload is stored again for every send.
 - Unknown outcomes are resolved by resending, which costs one extra vendor call in the rare crash or timeout case.
 
 ## How this is tested
 
-- Vendor 5xx then success → one `CONFIRMED` row, one vendor record, Gemini called once.
-- Vendor down until retries are exhausted → row `SENDING`, job `FAILED` at `SUBMISSION`, extraction result kept.
-- Vendor answers too late (timeout) after accepting → resend with the same key returns 409 → `CONFIRMED`, still one vendor record.
+- Vendor 5xx then success → two rows (attempt 1 `SENDING`, attempt 2 `CONFIRMED`), one vendor record, Gemini called once.
+- Vendor down until retries are exhausted → every row `SENDING`, job `FAILED` at `SUBMISSION`, extraction result kept.
+- Vendor answers too late (timeout) after accepting → resend with the same key returns 409 → the new row `CONFIRMED`, still one vendor record.
 - Vendor 400 → `REJECTED`, job `FAILED` with a safe message.
 
 ## Follow-ups

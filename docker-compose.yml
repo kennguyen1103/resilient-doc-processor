@@ -47,7 +47,7 @@ services:
 
   migrate:
     <<: *app
-    command: ['npm', 'run', 'migration:run']
+    command: ['npm', 'run', 'migration:run:dist']
     restart: 'no'
     healthcheck:
       disable: true

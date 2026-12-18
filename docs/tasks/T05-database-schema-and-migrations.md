@@ -2,7 +2,7 @@
 
 - **Depends on:** [T04](T04-docker-image-and-compose.md)
 - **ADRs:** [ADR-0002](../adr/0002-vendor-submission-tracking.md)
-- **Status:** Not started
+- **Status:** Done
 
 TypeORM data source and migrations in `src/database/` (no `synchronize`). Entities live in the feature module that owns them: `document_jobs` and `job_attempts` in `src/document-jobs/`, `vendor_submissions` in `src/vendor-submission/`. Services use TypeORM repositories directly, with no repository interfaces.
 
@@ -11,7 +11,7 @@ TypeORM data source and migrations in `src/database/` (no `synchronize`). Entiti
 - `id` CHAR(36) PK (UUID v4), `status` ENUM(RECEIVED, EXTRACTING, EXTRACTED, SUBMITTING, COMPLETED, FAILED)
 - `original_filename`, `mime_type`, `size_bytes`, `storage_path`
 - `idempotency_key` VARCHAR(128) NULL UNIQUE
-- `extraction` JSON NULL, `extraction_deadline_at` DATETIME(3) NULL
+- `extraction_result` JSON NULL, `extraction_deadline_at` DATETIME(3) NULL
 - `attempt_count` INT, `next_retry_at` DATETIME(3) NULL
 - `failed_stage` ENUM(EXTRACTION, SUBMISSION) NULL, `error_code` VARCHAR(64) NULL, `error_message` VARCHAR(255) NULL (safe text only)
 - `vendor_reference` VARCHAR(128) NULL
@@ -34,5 +34,5 @@ TypeORM data source and migrations in `src/database/` (no `synchronize`). Entiti
 
 AC
 
-- [ ] `npm run migration:run` then `npm run migration:revert` works on an empty database.
-- [ ] The `migrate` service applies migrations before `api` and `worker` start.
+- [x] `npm run migration:run` then `npm run migration:revert` works on an empty database.
+- [x] The `migrate` service applies migrations before `api` and `worker` start.

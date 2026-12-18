@@ -7,6 +7,7 @@ const config: Config = {
   testRegex: 'test/integration/.*\\.spec\\.ts$',
   transform: { '^.+\\.ts$': 'ts-jest' },
   moduleFileExtensions: ['ts', 'js', 'json'],
+  setupFiles: ['<rootDir>/test/integration/setup-env.ts'],
   testTimeout: 30_000,
 };
 
