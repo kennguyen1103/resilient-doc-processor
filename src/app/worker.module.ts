@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AIExtractionModule } from '../ai-extraction/ai-extraction.module';
+import { ClockModule } from '../common/clock';
 import { LoggingModule } from '../common/logging/logging.module';
 import { AppConfigModule } from '../config/config.module';
 import { DatabaseModule } from '../database/database.module';
@@ -10,6 +11,7 @@ import { VendorSubmissionModule } from '../vendor-submission/vendor-submission.m
 @Module({
   imports: [
     AppConfigModule,
+    ClockModule,
     LoggingModule.forRoot('worker'),
     DatabaseModule,
     QueueModule,

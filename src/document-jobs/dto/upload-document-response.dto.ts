@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { JOB_STATUSES, type JobStatus } from '../entities/job-enums';
+import { JOB_STATUSES, type JobStatus } from '../job-status';
 
 /** Body of `202 Accepted` for `POST /api/v1/document-jobs`. */
 export class UploadDocumentResponseDto {

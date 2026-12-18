@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { SAFE_MESSAGES } from '../../common/errors/safe-messages';
 import type { DocumentJob } from '../entities/document-job.entity';
-import { JOB_STAGES, JOB_STATUSES, type JobStage, type JobStatus } from '../entities/job-enums';
+import { JOB_STAGES, type JobStage } from '../entities/job-enums';
+import { JOB_STATUSES, type JobStatus } from '../job-status';
 
 export class JobErrorDto {
   @ApiProperty({ example: 'QUEUE_UNAVAILABLE' })

@@ -2,7 +2,7 @@
 
 - **Depends on:** [T02](T02-scaffold-the-project.md)
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
 Ports and adapters are only for Gemini and the vendor (ADR-0003, `CLAUDE.md`). This task adds the Gemini port and the shared types the processors need; nothing imports from `adapters/`.
 
@@ -15,4 +15,4 @@ Ports and adapters are only for Gemini and the vendor (ADR-0003, `CLAUDE.md`). T
 
 AC
 
-- [ ] Unit tests for the business rules (sum mismatch, zero total, placeholder text) with field-path reasons and no values in the message.
+- [x] Unit tests for the business rules (sum mismatch, zero total, placeholder text) with field-path reasons and no values in the message.

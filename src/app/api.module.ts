@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ClockModule } from '../common/clock';
 import { AllExceptionsFilter } from '../common/errors/all-exceptions.filter';
 import { LoggingModule } from '../common/logging/logging.module';
 import { AppConfigModule } from '../config/config.module';
@@ -12,6 +13,7 @@ import { QueueModule } from '../queue/queue.module';
 @Module({
   imports: [
     AppConfigModule,
+    ClockModule,
     LoggingModule.forRoot('api'),
     DatabaseModule,
     QueueModule,

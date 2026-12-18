@@ -1,7 +1,8 @@
 import { SAFE_MESSAGES } from '../../../src/common/errors/safe-messages';
 import { toJobStatusResponse } from '../../../src/document-jobs/dto/job-status-response.dto';
 import { DocumentJob } from '../../../src/document-jobs/entities/document-job.entity';
-import type { JobStage, JobStatus } from '../../../src/document-jobs/entities/job-enums';
+import type { JobStage } from '../../../src/document-jobs/entities/job-enums';
+import type { JobStatus } from '../../../src/document-jobs/job-status';
 
 const EXTRACTION = { invoiceNumber: 'INV-1', total: 42 };
 

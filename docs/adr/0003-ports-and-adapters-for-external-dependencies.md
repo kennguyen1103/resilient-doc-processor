@@ -46,7 +46,7 @@ Chosen option: **1 — ports and adapters**, with one adapter choice per depende
 | Gemini | `DocumentExtractionPort` | `GeminiAdapter` (REST `generateContent`) | `MockGeminiAdapter`, **in-process** |
 | Vendor | `VendorPort` | `VendorHttpAdapter` (`fetch`) | the same `VendorHttpAdapter` pointed at **`mock-vendor`, a small HTTP service in this repository** (option 4, hand-written) |
 
-Also behind ports, for the same reasons: file storage and the clock.
+File storage and the clock are **not** behind ports: they are ordinary injectable NestJS services (`StorageService`, `Clock` in `src/common/clock.ts`) that tests replace with `Test.overrideProvider()` (T10).
 
 ### Rules
 
@@ -97,4 +97,4 @@ Also behind ports, for the same reasons: file storage and the clock.
 
 - The vendor publishes an OpenAPI contract → consider Prism or a contract test (Pact).
 - Resilience testing under load → add Toxiproxy.
-- More AI providers → add one adapter per provider behind `DocumentExtractionPort` and one case in `DocumentExtractionModule`; the core does not change.
+- More AI providers → add one adapter per provider behind `DocumentExtractionPort` and one case in `AIExtractionModule`; the core does not change.

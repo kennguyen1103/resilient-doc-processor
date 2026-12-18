@@ -1,5 +1,6 @@
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
-import { JOB_STAGES, JOB_STATUSES, type JobStage, type JobStatus } from './job-enums';
+import { JOB_STATUSES, type JobStatus } from '../job-status';
+import { JOB_STAGES, type JobStage } from './job-enums';
 
 /** One uploaded document and its progress. MySQL is the source of truth for `status`. */
 @Entity({ name: 'document_jobs' })
