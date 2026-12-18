@@ -29,6 +29,11 @@ describe('StorageService', () => {
     expect(a).not.toBe(b);
   });
 
+  it('reads a stored file back', async () => {
+    const path = await storage.save(Buffer.from('%PDF-1.7 content'), 'pdf');
+    expect((await storage.read(path)).toString()).toBe('%PDF-1.7 content');
+  });
+
   it('deletes a file, and ignores one that is already gone', async () => {
     const path = await storage.save(Buffer.from('x'), 'jpg');
     await storage.delete(path);

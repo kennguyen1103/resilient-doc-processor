@@ -83,6 +83,11 @@ export const envSchema = z
     // Completed and failed BullMQ jobs are removed after this age (default 7 days).
     QUEUE_JOB_RETENTION_SECONDS: positiveInt(POSITIVE_INT_RULE).default(7 * 24 * 60 * 60),
     EXTRACTION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
+    // Extraction stage deadline, counted from the first run (ADR-0001, 15 min).
+    EXTRACTION_DEADLINE_MS: positiveInt(POSITIVE_INT_RULE).default(15 * 60 * 1000),
+    // Queue-wide limiter for Gemini calls, sized to the quota (free tier: 5 per minute).
+    GEMINI_RATE_LIMIT_MAX: positiveInt(POSITIVE_INT_RULE).default(5),
+    GEMINI_RATE_LIMIT_WINDOW_MS: positiveInt(POSITIVE_INT_RULE).default(60_000),
     SUBMISSION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
     HEALTH_CHECK_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
     // A queue.add() slower than this counts as failed (Redis unreachable): the upload gets 503.

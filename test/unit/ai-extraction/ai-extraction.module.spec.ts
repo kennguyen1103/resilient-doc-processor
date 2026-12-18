@@ -2,22 +2,35 @@ import { Test } from '@nestjs/testing';
 import { GeminiAdapter } from '../../../src/ai-extraction/adapters/gemini.adapter';
 import { MockGeminiAdapter } from '../../../src/ai-extraction/adapters/mock-gemini.adapter';
 import { AIExtractionModule } from '../../../src/ai-extraction/ai-extraction.module';
+import { AiExtractionProcessor } from '../../../src/ai-extraction/ai-extraction.processor';
 import { DOCUMENT_EXTRACTION_PORT } from '../../../src/ai-extraction/ports/document-extraction.port';
 import { ClockModule } from '../../../src/common/clock';
 import { LoggingModule } from '../../../src/common/logging/logging.module';
 import { AppConfig } from '../../../src/config/app-config';
 import { AppConfigModule } from '../../../src/config/config.module';
-import { testConfig } from '../../support/test-config';
+import { DatabaseModule } from '../../../src/database/database.module';
+import { testConfig, withTestInfrastructure } from '../../support/test-config';
 
 function compile(
   env: NodeJS.ProcessEnv,
   config: AppConfig = testConfig({ LOG_LEVEL: 'silent', ...env }),
 ) {
-  return Test.createTestingModule({
-    imports: [AppConfigModule, ClockModule, LoggingModule.forRoot('worker'), AIExtractionModule],
-  })
-    .overrideProvider(AppConfig)
-    .useValue(config)
+  // No MySQL or Redis: inert DataSource and queues, and no BullMQ worker (the processor is
+  // replaced by a plain object, which the BullMQ explorer ignores).
+  return withTestInfrastructure(
+    Test.createTestingModule({
+      imports: [
+        AppConfigModule,
+        ClockModule,
+        LoggingModule.forRoot('worker'),
+        DatabaseModule,
+        AIExtractionModule,
+      ],
+    }),
+    config,
+  )
+    .overrideProvider(AiExtractionProcessor)
+    .useValue({})
     .compile();
 }
 

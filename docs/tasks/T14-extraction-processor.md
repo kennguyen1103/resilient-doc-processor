@@ -2,7 +2,7 @@
 
 - **Depends on:** [T07](T07-upload-a-document.md), [T11](T11-retry-policy.md), [T12](T12-gemini-adapter.md), [T13](T13-mock-gemini-adapter.md)
 - **ADRs:** [ADR-0001](../adr/0001-gemini-retry-strategy.md)
-- **Status:** Not started
+- **Status:** Done
 
 `src/ai-extraction/ai-extraction.processor.ts`, `@Processor('extraction')`, kept thin: it reads the job data and delegates to `src/ai-extraction/ai-extraction.service.ts`, which calls `DOCUMENT_EXTRACTION_PORT`, `RetryPolicy` and the TypeORM repositories:
 
@@ -16,8 +16,8 @@
 
 AC (integration tests, real MySQL and Redis, mock Gemini, delays shortened via env)
 
-- [ ] `success` → `EXTRACTED`, one attempt row.
-- [ ] `rate_limit_then_success` → 3 attempts with delays ≥ the server delay, then `EXTRACTED`.
-- [ ] `invalid_response` and `placeholder_values` → `FAILED` with `AI_INVALID_RESPONSE` after 3 attempts.
-- [ ] `slow` with `EXTRACTION_DEADLINE_MS` shortened → `FAILED` with `AI_DEADLINE_EXCEEDED` (or `AI_TIMEOUT` attempts then deadline).
-- [ ] `daily_quota_exhausted` → `FAILED` after one attempt.
+- [x] `success` → `EXTRACTED`, one attempt row.
+- [x] `rate_limit_then_success` → 3 attempts with delays ≥ the server delay, then `EXTRACTED`.
+- [x] `invalid_response` and `placeholder_values` → `FAILED` with `AI_INVALID_RESPONSE` after 3 attempts.
+- [x] `slow` with `EXTRACTION_DEADLINE_MS` shortened → `FAILED` with `AI_DEADLINE_EXCEEDED` (or `AI_TIMEOUT` attempts then deadline).
+- [x] `daily_quota_exhausted` → `FAILED` after one attempt.

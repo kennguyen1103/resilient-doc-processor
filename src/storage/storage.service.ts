@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
@@ -23,6 +23,11 @@ export class StorageService {
     // `wx`: never overwrite an existing file.
     await writeFile(join(this.root, relativePath), content, { flag: 'wx' });
     return relativePath;
+  }
+
+  /** Content of a stored file. Sensitive: never log it. */
+  read(relativePath: string): Promise<Buffer> {
+    return readFile(this.resolve(relativePath));
   }
 
   /** Removes a stored file; a file that is already gone is not an error. */

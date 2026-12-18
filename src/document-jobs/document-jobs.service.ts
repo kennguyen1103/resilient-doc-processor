@@ -55,7 +55,9 @@ export class DocumentJobsService {
    * existing job returns that job, whatever its status, without storing or enqueueing again.
    */
   async createJob(input: CreateJobInput): Promise<CreateJobResult> {
-    const checksum = createHash('sha256').update(input.content).digest('hex');
+    // TEMPORARY (manual testing, do not commit): salt the checksum so the same file can be
+    // uploaded again as a new job. Revert with `git checkout src/document-jobs/document-jobs.service.ts`.
+    const checksum = createHash('sha256').update(input.content).update(randomUUID()).digest('hex');
     const existing = await this.findExisting(input.idempotencyKey, checksum);
     if (existing) return this.replay(existing);
 

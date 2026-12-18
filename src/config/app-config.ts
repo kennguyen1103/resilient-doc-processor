@@ -24,6 +24,9 @@ export abstract class AppConfig {
     readonly callTimeoutMs: number;
     /** Added to `RetryInfo.retryDelay`, which is truncated to whole seconds. */
     readonly retryDelaySafetyMs: number;
+    /** Queue-wide limiter: at most `rateLimitMax` calls per `rateLimitWindowMs`, all workers together. */
+    readonly rateLimitMax: number;
+    readonly rateLimitWindowMs: number;
     /** Settings of the mock adapter, used only when `mode` is `mock`. */
     readonly mock: {
       readonly scenario: MockGeminiScenario;
@@ -51,6 +54,8 @@ export abstract class AppConfig {
     readonly jobRetentionSeconds: number;
     readonly extractionConcurrency: number;
     readonly submissionConcurrency: number;
+    /** Extraction stage deadline, counted from the first extraction run. */
+    readonly extractionDeadlineMs: number;
     /** A `queue.add()` slower than this counts as failed. */
     readonly enqueueTimeoutMs: number;
   };
@@ -103,6 +108,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       baseUrl: e.GEMINI_BASE_URL.replace(/\/+$/, ''),
       callTimeoutMs: e.GEMINI_CALL_TIMEOUT_MS,
       retryDelaySafetyMs: e.GEMINI_RETRY_DELAY_SAFETY_MS,
+      rateLimitMax: e.GEMINI_RATE_LIMIT_MAX,
+      rateLimitWindowMs: e.GEMINI_RATE_LIMIT_WINDOW_MS,
       mock: {
         scenario: e.MOCK_GEMINI_SCENARIO,
         failures: e.MOCK_GEMINI_FAILURES,
@@ -122,6 +129,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       jobRetentionSeconds: e.QUEUE_JOB_RETENTION_SECONDS,
       extractionConcurrency: e.EXTRACTION_CONCURRENCY,
       submissionConcurrency: e.SUBMISSION_CONCURRENCY,
+      extractionDeadlineMs: e.EXTRACTION_DEADLINE_MS,
       enqueueTimeoutMs: e.ENQUEUE_TIMEOUT_MS,
     },
     health: { timeoutMs: e.HEALTH_CHECK_TIMEOUT_MS },

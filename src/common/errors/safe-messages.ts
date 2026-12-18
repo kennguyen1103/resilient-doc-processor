@@ -24,6 +24,15 @@ export const SAFE_MESSAGES = {
   // Job status (T08)
   INVALID_JOB_ID: 'The job ID must be a UUID.',
   JOB_NOT_FOUND: 'No job exists with this ID.',
+  // Extraction (T14, ADR-0001). Generic on purpose: upstream text names internal settings.
+  AI_RATE_LIMITED: 'The extraction service is rate limited. Retry the job later.',
+  AI_QUOTA_EXHAUSTED: 'The extraction service quota is exhausted. Retry the job later.',
+  AI_UNAVAILABLE: 'The extraction service is unavailable. Retry the job later.',
+  AI_TIMEOUT: 'The extraction service did not answer in time. Retry the job later.',
+  AI_INVALID_RESPONSE: 'No usable data could be extracted from the document.',
+  AI_CONFIG_ERROR: 'The extraction service is misconfigured. Retry the job after it is fixed.',
+  AI_REJECTED: 'The extraction service could not process this document.',
+  AI_DEADLINE_EXCEEDED: 'Extraction did not finish in time. Retry the job later.',
 } as const;
 
 export type ErrorCode = keyof typeof SAFE_MESSAGES;

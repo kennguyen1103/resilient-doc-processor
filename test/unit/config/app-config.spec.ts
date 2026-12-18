@@ -26,6 +26,8 @@ describe('loadConfig', () => {
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
         callTimeoutMs: 180000,
         retryDelaySafetyMs: 1000,
+        rateLimitMax: 5,
+        rateLimitWindowMs: 60000,
         mock: { scenario: 'success', failures: 3, retryDelaySeconds: 13, latencyMs: 200 },
       },
       db: {
@@ -40,6 +42,7 @@ describe('loadConfig', () => {
         jobRetentionSeconds: 604800,
         extractionConcurrency: 2,
         submissionConcurrency: 2,
+        extractionDeadlineMs: 900000,
         enqueueTimeoutMs: 2000,
       },
       health: { timeoutMs: 2000 },
@@ -58,12 +61,14 @@ describe('loadConfig', () => {
       SUBMISSION_CONCURRENCY: '3',
       HEALTH_CHECK_TIMEOUT_MS: '500',
       ENQUEUE_TIMEOUT_MS: '300',
+      EXTRACTION_DEADLINE_MS: '1500',
     });
     expect(config.redis).toEqual({ host: 'redis', port: 6380 });
     expect(config.queue).toEqual({
       jobRetentionSeconds: 3600,
       extractionConcurrency: 4,
       submissionConcurrency: 3,
+      extractionDeadlineMs: 1500,
       enqueueTimeoutMs: 300,
     });
     expect(config.health).toEqual({ timeoutMs: 500 });
@@ -88,6 +93,15 @@ describe('loadConfig', () => {
     expect(config.retry).toEqual({ baseDelayMs: 50, maxDelayMs: 1000, serverDelayJitterMs: 0 });
   });
 
+  it('parses the Gemini rate limiter settings', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      GEMINI_RATE_LIMIT_MAX: '10',
+      GEMINI_RATE_LIMIT_WINDOW_MS: '1000',
+    });
+    expect(config.gemini).toMatchObject({ rateLimitMax: 10, rateLimitWindowMs: 1000 });
+  });
+
   it('requires RETRY_SERVER_DELAY_JITTER_MS to be a non-negative integer', () => {
     for (const value of ['abc', '-1', '1.5']) {
       expect(problemsFor({ RETRY_SERVER_DELAY_JITTER_MS: value })).toEqual([
@@ -102,6 +116,9 @@ describe('loadConfig', () => {
     'QUEUE_JOB_RETENTION_SECONDS',
     'EXTRACTION_CONCURRENCY',
     'SUBMISSION_CONCURRENCY',
+    'EXTRACTION_DEADLINE_MS',
+    'GEMINI_RATE_LIMIT_MAX',
+    'GEMINI_RATE_LIMIT_WINDOW_MS',
     'HEALTH_CHECK_TIMEOUT_MS',
     'ENQUEUE_TIMEOUT_MS',
     'MAX_UPLOAD_BYTES',
