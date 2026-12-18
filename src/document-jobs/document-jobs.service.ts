@@ -1,0 +1,180 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { basename } from 'node:path';
+import { InjectQueue } from '@nestjs/bullmq';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Queue } from 'bullmq';
+import { QueryFailedError, type Repository } from 'typeorm';
+import { withCorrelationId } from '../common/correlation/job-correlation';
+import { AppError } from '../common/errors/app-error';
+import { SAFE_MESSAGES } from '../common/errors/safe-messages';
+import { LOGGER, type AppLogger } from '../common/logging/logger';
+import { AppConfig } from '../config/app-config';
+import { EXTRACTION_QUEUE } from '../queue/queue-names';
+import { StorageService } from '../storage/storage.service';
+import { DocumentJob } from './entities/document-job.entity';
+import type { UploadFileType } from './upload-file-type';
+
+export interface CreateJobInput {
+  readonly content: Buffer;
+  readonly originalName: string;
+  readonly fileType: UploadFileType;
+  readonly idempotencyKey?: string;
+}
+
+export interface CreateJobResult {
+  readonly job: DocumentJob;
+  /** True when an existing job was returned instead of creating one. */
+  readonly replayed: boolean;
+}
+
+/** Data of an `extraction` queue job. */
+export interface ExtractionJobData {
+  readonly jobId: string;
+}
+
+export const extractionQueueJobId = (jobId: string): string => `extract-${jobId}`;
+
+class EnqueueTimeoutError extends Error {
+  readonly code = 'ENQUEUE_TIMEOUT';
+}
+
+@Injectable()
+export class DocumentJobsService {
+  constructor(
+    @InjectRepository(DocumentJob) private readonly jobs: Repository<DocumentJob>,
+    @InjectQueue(EXTRACTION_QUEUE) private readonly extractionQueue: Queue,
+    private readonly storage: StorageService,
+    private readonly config: AppConfig,
+    @Inject(LOGGER) private readonly logger: AppLogger,
+  ) {}
+
+  /**
+   * Stores the file, inserts the job as RECEIVED and enqueues `extract-<jobId>`.
+   * Idempotent on the Idempotency-Key and on the file's SHA-256: either one matching an
+   * existing job returns that job, whatever its status, without storing or enqueueing again.
+   */
+  async createJob(input: CreateJobInput): Promise<CreateJobResult> {
+    const checksum = createHash('sha256').update(input.content).digest('hex');
+    const existing = await this.findExisting(input.idempotencyKey, checksum);
+    if (existing) return this.replay(existing);
+
+    const storagePath = await this.storage.save(input.content, input.fileType.extension);
+    const values = {
+      id: randomUUID(),
+      status: 'RECEIVED' as const,
+      originalFilename: basename(input.originalName).slice(0, 255),
+      mimeType: input.fileType.mimeType,
+      sizeBytes: input.content.length,
+      storagePath,
+      checksum,
+      idempotencyKey: input.idempotencyKey ?? null,
+    } satisfies Partial<DocumentJob>;
+
+    try {
+      await this.jobs.insert(values);
+    } catch (error) {
+      await this.storage.delete(storagePath);
+      if (isDuplicateEntry(error)) {
+        // A concurrent upload with the same key or content won the insert.
+        const winner = await this.findExisting(input.idempotencyKey, checksum);
+        if (winner) return this.replay(winner);
+      }
+      throw error;
+    }
+
+    const job = this.jobs.create(values);
+    await this.enqueueExtraction(job);
+    this.logger.info(
+      { jobId: job.id, mimeType: job.mimeType, sizeBytes: job.sizeBytes },
+      'document job created',
+    );
+    return { job, replayed: false };
+  }
+
+  private async findExisting(
+    idempotencyKey: string | undefined,
+    checksum: string,
+  ): Promise<{ job: DocumentJob; matchedBy: 'idempotency_key' | 'checksum' } | null> {
+    if (idempotencyKey !== undefined) {
+      const byKey = await this.jobs.findOneBy({ idempotencyKey });
+      if (byKey) return { job: byKey, matchedBy: 'idempotency_key' };
+    }
+    const byChecksum = await this.jobs.findOneBy({ checksum });
+    return byChecksum ? { job: byChecksum, matchedBy: 'checksum' } : null;
+  }
+
+  private replay(found: { job: DocumentJob; matchedBy: string }): CreateJobResult {
+    this.logger.info(
+      { jobId: found.job.id, status: found.job.status, matchedBy: found.matchedBy },
+      'existing document job returned',
+    );
+    return { job: found.job, replayed: true };
+  }
+
+  /**
+   * On failure the job becomes FAILED / QUEUE_UNAVAILABLE (no stage), so no job is left in
+   * RECEIVED without a queue entry, and the client gets 503. If an add that timed out reaches
+   * Redis later, the worker skips it because the job is no longer RECEIVED.
+   */
+  private async enqueueExtraction(job: DocumentJob): Promise<void> {
+    const startedAt = performance.now();
+    try {
+      await this.withTimeout(
+        this.extractionQueue.add(
+          'extract',
+          withCorrelationId<ExtractionJobData>({ jobId: job.id }),
+          {
+            jobId: extractionQueueJobId(job.id),
+          },
+        ),
+      );
+    } catch (error) {
+      this.logger.error(
+        {
+          jobId: job.id,
+          errorCode: 'QUEUE_UNAVAILABLE',
+          cause: errorCode(error),
+          durationMs: Math.round(performance.now() - startedAt),
+        },
+        'enqueue failed, job marked FAILED',
+      );
+      await this.jobs.update(
+        { id: job.id, status: 'RECEIVED' },
+        {
+          status: 'FAILED',
+          errorCode: 'QUEUE_UNAVAILABLE',
+          errorMessage: SAFE_MESSAGES.QUEUE_UNAVAILABLE,
+        },
+      );
+      throw new AppError('SERVICE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE, { cause: error });
+    }
+  }
+
+  private withTimeout<T>(promise: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new EnqueueTimeoutError()),
+        this.config.queue.enqueueTimeoutMs,
+      );
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  }
+}
+
+function isDuplicateEntry(error: unknown): boolean {
+  return (
+    error instanceof QueryFailedError &&
+    (error.driverError as { code?: unknown } | undefined)?.code === 'ER_DUP_ENTRY'
+  );
+}
+
+function errorCode(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const { code, name } = error as { code?: unknown; name?: unknown };
+    if (typeof code === 'string' && code) return code;
+    if (typeof name === 'string' && name) return name;
+  }
+  return 'UNKNOWN';
+}

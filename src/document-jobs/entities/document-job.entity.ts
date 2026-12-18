@@ -5,6 +5,7 @@ import { JOB_STAGES, JOB_STATUSES, type JobStage, type JobStatus } from './job-e
 @Entity({ name: 'document_jobs' })
 @Index('idx_document_jobs_status_updated_at', ['status', 'updatedAt'])
 @Index('uq_document_jobs_idempotency_key', ['idempotencyKey'], { unique: true })
+@Index('uq_document_jobs_checksum', ['checksum'], { unique: true })
 export class DocumentJob {
   /** UUID v4. */
   @PrimaryColumn({ type: 'char', length: 36 })
@@ -24,6 +25,10 @@ export class DocumentJob {
 
   @Column({ name: 'storage_path', type: 'varchar', length: 512 })
   storagePath!: string;
+
+  /** SHA-256 (hex) of the file content; one job per distinct content (T07). Never log it. */
+  @Column({ type: 'char', length: 64 })
+  checksum!: string;
 
   @Column({ name: 'idempotency_key', type: 'varchar', length: 128, nullable: true })
   idempotencyKey!: string | null;

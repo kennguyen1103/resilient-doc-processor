@@ -47,6 +47,10 @@ export const envSchema = z
     EXTRACTION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
     SUBMISSION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
     HEALTH_CHECK_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
+    // A queue.add() slower than this counts as failed (Redis unreachable): the upload gets 503.
+    ENQUEUE_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
+    UPLOAD_DIR: requiredString().default('./uploads'),
+    MAX_UPLOAD_BYTES: positiveInt(POSITIVE_INT_RULE).default(10 * 1024 * 1024),
   })
   // `when: always` runs the cross-field rules even if another variable failed, so the
   // startup error lists every problem at once. The rules only compare known strings.

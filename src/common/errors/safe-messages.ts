@@ -15,6 +15,12 @@ export const SAFE_MESSAGES = {
   UNSUPPORTED_MEDIA_TYPE: 'The media type is not supported.',
   TOO_MANY_REQUESTS: 'Too many requests. Try again later.',
   SERVICE_UNAVAILABLE: 'The service is temporarily unavailable.',
+  // Upload (T07)
+  FILE_REQUIRED: 'A file is required in the multipart field "file".',
+  FILE_TOO_LARGE: 'The file exceeds the maximum upload size.',
+  INVALID_IDEMPOTENCY_KEY:
+    'The Idempotency-Key header must be 1-128 characters of letters, digits, ".", "_", ":" or "-".',
+  QUEUE_UNAVAILABLE: 'The job could not be queued for processing. Retry the job later.',
 } as const;
 
 export type ErrorCode = keyof typeof SAFE_MESSAGES;

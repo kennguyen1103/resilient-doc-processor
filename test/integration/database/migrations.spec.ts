@@ -37,11 +37,16 @@ describe('database migrations', () => {
     );
   };
 
-  const insertJob = (id: string, idempotencyKey: string | null): Promise<unknown> =>
+  const insertJob = (
+    id: string,
+    idempotencyKey: string | null,
+    checksum?: string,
+  ): Promise<unknown> =>
     dataSource.query(
-      `INSERT INTO document_jobs (id, original_filename, mime_type, size_bytes, storage_path, idempotency_key)
-       VALUES (?, 'a.pdf', 'application/pdf', 10, 'x/a.pdf', ?)`,
-      [id, idempotencyKey],
+      `INSERT INTO document_jobs
+         (id, original_filename, mime_type, size_bytes, storage_path, checksum, idempotency_key)
+       VALUES (?, 'a.pdf', 'application/pdf', 10, 'x/a.pdf', ?, ?)`,
+      [id, checksum ?? randomBytes(32).toString('hex'), idempotencyKey],
     );
 
   beforeAll(async () => {
@@ -79,10 +84,11 @@ describe('database migrations', () => {
     expect(await dataSource.showMigrations()).toBe(false);
   });
 
-  it('creates the keys and indexes from T05', async () => {
+  it('creates the keys and indexes from T05 and T07', async () => {
     expect(await indexes('document_jobs')).toEqual({
       PRIMARY: 'UNIQUE(id)',
       uq_document_jobs_idempotency_key: 'UNIQUE(idempotency_key)',
+      uq_document_jobs_checksum: 'UNIQUE(checksum)',
       idx_document_jobs_status_updated_at: 'INDEX(status,updated_at)',
     });
     expect(await indexes('job_attempts')).toEqual({
@@ -106,6 +112,12 @@ describe('database migrations', () => {
     await expect(insertJob(randomUUID(), 'key-1')).rejects.toThrow(/Duplicate entry/);
     await insertJob(randomUUID(), null);
     await insertJob(randomUUID(), null);
+  });
+
+  it('rejects a second job with the same checksum', async () => {
+    const checksum = randomBytes(32).toString('hex');
+    await insertJob(randomUUID(), null, checksum);
+    await expect(insertJob(randomUUID(), null, checksum)).rejects.toThrow(/Duplicate entry/);
   });
 
   it('keeps one row per send in vendor_submissions and enforces the job FK', async () => {

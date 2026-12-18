@@ -32,10 +32,17 @@ export abstract class AppConfig {
     readonly jobRetentionSeconds: number;
     readonly extractionConcurrency: number;
     readonly submissionConcurrency: number;
+    /** A `queue.add()` slower than this counts as failed. */
+    readonly enqueueTimeoutMs: number;
   };
   abstract readonly health: {
     /** A dependency check slower than this counts as down. */
     readonly timeoutMs: number;
+  };
+  abstract readonly upload: {
+    /** Directory for uploaded files; `document_jobs.storage_path` is relative to it. */
+    readonly dir: string;
+    readonly maxBytes: number;
   };
 }
 
@@ -75,8 +82,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       jobRetentionSeconds: e.QUEUE_JOB_RETENTION_SECONDS,
       extractionConcurrency: e.EXTRACTION_CONCURRENCY,
       submissionConcurrency: e.SUBMISSION_CONCURRENCY,
+      enqueueTimeoutMs: e.ENQUEUE_TIMEOUT_MS,
     },
     health: { timeoutMs: e.HEALTH_CHECK_TIMEOUT_MS },
+    upload: { dir: e.UPLOAD_DIR, maxBytes: e.MAX_UPLOAD_BYTES },
   };
 }
 

@@ -28,8 +28,14 @@ describe('loadConfig', () => {
         database: 'docproc',
       },
       redis: { host: 'localhost', port: 6379 },
-      queue: { jobRetentionSeconds: 604800, extractionConcurrency: 2, submissionConcurrency: 2 },
+      queue: {
+        jobRetentionSeconds: 604800,
+        extractionConcurrency: 2,
+        submissionConcurrency: 2,
+        enqueueTimeoutMs: 2000,
+      },
       health: { timeoutMs: 2000 },
+      upload: { dir: './uploads', maxBytes: 10485760 },
     });
   });
 
@@ -42,14 +48,25 @@ describe('loadConfig', () => {
       EXTRACTION_CONCURRENCY: '4',
       SUBMISSION_CONCURRENCY: '3',
       HEALTH_CHECK_TIMEOUT_MS: '500',
+      ENQUEUE_TIMEOUT_MS: '300',
     });
     expect(config.redis).toEqual({ host: 'redis', port: 6380 });
     expect(config.queue).toEqual({
       jobRetentionSeconds: 3600,
       extractionConcurrency: 4,
       submissionConcurrency: 3,
+      enqueueTimeoutMs: 300,
     });
     expect(config.health).toEqual({ timeoutMs: 500 });
+  });
+
+  it('parses the upload settings', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      UPLOAD_DIR: '/app/uploads',
+      MAX_UPLOAD_BYTES: '1024',
+    });
+    expect(config.upload).toEqual({ dir: '/app/uploads', maxBytes: 1024 });
   });
 
   it.each([
@@ -57,6 +74,8 @@ describe('loadConfig', () => {
     'EXTRACTION_CONCURRENCY',
     'SUBMISSION_CONCURRENCY',
     'HEALTH_CHECK_TIMEOUT_MS',
+    'ENQUEUE_TIMEOUT_MS',
+    'MAX_UPLOAD_BYTES',
   ])('requires %s to be a positive integer', (name) => {
     for (const value of ['abc', '0', '-1', '1.5']) {
       expect(problemsFor({ [name]: value })).toEqual([`${name}: must be a positive integer`]);
