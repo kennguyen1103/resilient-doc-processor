@@ -2,7 +2,7 @@
 
 - **Depends on:** [T04](T04-docker-image-and-compose.md)
 - **ADRs:** none
-- **Status:** Not started
+- **Status:** Done
 
 - `src/queue/queue.module.ts`: `BullModule.forRoot` with Redis from config; queues `extraction` and `submission`.
 - Default job options: no BullMQ auto-retry (`attempts: 1`, retries are scheduled by our processors), `removeOnComplete` and `removeOnFail` by age (7 days).
@@ -11,4 +11,4 @@
 
 AC
 
-- [ ] Stopping Redis makes `/health` return 503 naming Redis.
+- [x] Stopping Redis makes `/health` return 503 naming Redis.

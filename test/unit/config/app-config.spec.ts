@@ -27,7 +27,46 @@ describe('loadConfig', () => {
         password: 'db-secret-pw',
         database: 'docproc',
       },
+      redis: { host: 'localhost', port: 6379 },
+      queue: { jobRetentionSeconds: 604800, extractionConcurrency: 2, submissionConcurrency: 2 },
+      health: { timeoutMs: 2000 },
     });
+  });
+
+  it('parses the Redis, queue and health settings', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      REDIS_HOST: 'redis',
+      REDIS_PORT: '6380',
+      QUEUE_JOB_RETENTION_SECONDS: '3600',
+      EXTRACTION_CONCURRENCY: '4',
+      SUBMISSION_CONCURRENCY: '3',
+      HEALTH_CHECK_TIMEOUT_MS: '500',
+    });
+    expect(config.redis).toEqual({ host: 'redis', port: 6380 });
+    expect(config.queue).toEqual({
+      jobRetentionSeconds: 3600,
+      extractionConcurrency: 4,
+      submissionConcurrency: 3,
+    });
+    expect(config.health).toEqual({ timeoutMs: 500 });
+  });
+
+  it.each([
+    'QUEUE_JOB_RETENTION_SECONDS',
+    'EXTRACTION_CONCURRENCY',
+    'SUBMISSION_CONCURRENCY',
+    'HEALTH_CHECK_TIMEOUT_MS',
+  ])('requires %s to be a positive integer', (name) => {
+    for (const value of ['abc', '0', '-1', '1.5']) {
+      expect(problemsFor({ [name]: value })).toEqual([`${name}: must be a positive integer`]);
+    }
+  });
+
+  it.each(['abc', '0', '70000'])('rejects REDIS_PORT=%s', (port) => {
+    expect(problemsFor({ REDIS_PORT: port })).toEqual([
+      'REDIS_PORT: must be an integer between 1 and 65535',
+    ]);
   });
 
   it('parses the MySQL settings', () => {

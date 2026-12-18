@@ -6,6 +6,7 @@ import { AppConfigModule } from '../config/config.module';
 import { DatabaseModule } from '../database/database.module';
 import { DocumentJobsModule } from '../document-jobs/document-jobs.module';
 import { HealthModule } from '../health/health.module';
+import { QueueModule } from '../queue/queue.module';
 
 /** Root module of the HTTP API process (src/main.api.ts). */
 @Module({
@@ -13,6 +14,7 @@ import { HealthModule } from '../health/health.module';
     AppConfigModule,
     LoggingModule.forRoot('api'),
     DatabaseModule,
+    QueueModule,
     DocumentJobsModule,
     HealthModule,
   ],

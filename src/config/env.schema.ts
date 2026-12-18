@@ -15,6 +15,9 @@ const port = () =>
     .int({ error: PORT_RULE })
     .min(1, { error: PORT_RULE })
     .max(65535, { error: PORT_RULE });
+const positiveInt = (rule: string) =>
+  z.coerce.number({ error: rule }).int({ error: rule }).min(1, { error: rule });
+const POSITIVE_INT_RULE = 'must be a positive integer';
 const requiredString = () => z.string({ error: 'is required' }).min(1, { error: 'is required' });
 
 export const envSchema = z
@@ -37,6 +40,13 @@ export const envSchema = z
     DB_USER: requiredString().default('docproc'),
     DB_PASSWORD: requiredString(),
     DB_NAME: requiredString().default('docproc'),
+    REDIS_HOST: requiredString().default('localhost'),
+    REDIS_PORT: port().default(6379),
+    // Completed and failed BullMQ jobs are removed after this age (default 7 days).
+    QUEUE_JOB_RETENTION_SECONDS: positiveInt(POSITIVE_INT_RULE).default(7 * 24 * 60 * 60),
+    EXTRACTION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
+    SUBMISSION_CONCURRENCY: positiveInt(POSITIVE_INT_RULE).default(2),
+    HEALTH_CHECK_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(2000),
   })
   // `when: always` runs the cross-field rules even if another variable failed, so the
   // startup error lists every problem at once. The rules only compare known strings.

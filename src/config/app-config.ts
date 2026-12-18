@@ -23,6 +23,20 @@ export abstract class AppConfig {
     readonly password: string;
     readonly database: string;
   };
+  abstract readonly redis: {
+    readonly host: string;
+    readonly port: number;
+  };
+  abstract readonly queue: {
+    /** Age after which completed and failed BullMQ jobs are removed. */
+    readonly jobRetentionSeconds: number;
+    readonly extractionConcurrency: number;
+    readonly submissionConcurrency: number;
+  };
+  abstract readonly health: {
+    /** A dependency check slower than this counts as down. */
+    readonly timeoutMs: number;
+  };
 }
 
 /** Thrown when the environment is invalid. The message lists variable names and rules only. */
@@ -56,6 +70,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       password: e.DB_PASSWORD,
       database: e.DB_NAME,
     },
+    redis: { host: e.REDIS_HOST, port: e.REDIS_PORT },
+    queue: {
+      jobRetentionSeconds: e.QUEUE_JOB_RETENTION_SECONDS,
+      extractionConcurrency: e.EXTRACTION_CONCURRENCY,
+      submissionConcurrency: e.SUBMISSION_CONCURRENCY,
+    },
+    health: { timeoutMs: e.HEALTH_CHECK_TIMEOUT_MS },
   };
 }
 
