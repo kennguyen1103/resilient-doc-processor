@@ -6,7 +6,7 @@ Guidance for Claude Code in this repository.
 
 Accepts PDF or image uploads, returns a job ID immediately, extracts structured data with Gemini in a background worker, validates it, stores it in MySQL, and submits it to a vendor API. Every failure is classified, retried where it makes sense, and visible through the job status endpoint.
 
-Stack: NestJS, TypeScript (strict), MySQL 8 (TypeORM migrations), Redis 7 + BullMQ, Zod, pino, Docker Compose.
+Stack: Node.js 24 LTS, NestJS 11, TypeScript (strict), MySQL 8 (TypeORM migrations), Redis 7 + BullMQ, Zod, pino, Docker Compose.
 
 ## Where things are
 
