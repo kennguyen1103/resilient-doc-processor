@@ -81,6 +81,10 @@ export abstract class AppConfig {
     readonly baseUrl: string;
     /** Each vendor call is cancelled after this long. */
     readonly timeoutMs: number;
+    /** Sends per job for retryable errors, first send included. */
+    readonly maxAttempts: number;
+    /** Upper bound of a submission retry delay (no stage deadline for submission). */
+    readonly retryMaxDelayMs: number;
   };
 }
 
@@ -148,6 +152,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     vendor: {
       baseUrl: e.VENDOR_BASE_URL.replace(/\/+$/, ''),
       timeoutMs: e.VENDOR_TIMEOUT_MS,
+      maxAttempts: e.VENDOR_MAX_ATTEMPTS,
+      retryMaxDelayMs: e.VENDOR_RETRY_MAX_DELAY_MS,
     },
   };
 }

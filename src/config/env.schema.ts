@@ -104,6 +104,9 @@ export const envSchema = z
       .default('http://localhost:4000'),
     // Each vendor call is cancelled after this long; the outcome is then unknown and resent.
     VENDOR_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(10_000),
+    // Submission retries (ADR-0002): attempts per job, first send included, and the delay cap.
+    VENDOR_MAX_ATTEMPTS: positiveInt(POSITIVE_INT_RULE).default(8),
+    VENDOR_RETRY_MAX_DELAY_MS: positiveInt(POSITIVE_INT_RULE).default(10 * 60 * 1000),
   })
   // `when: always` runs the cross-field rules even if another variable failed, so the
   // startup error lists every problem at once. The rules only compare known strings.

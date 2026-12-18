@@ -123,7 +123,7 @@ Example with Gemini answering `retryDelay: "13s"` every time: waits of about 14â
 
 ### Configuration
 
-All limits (`RETRY_BASE_DELAY_MS`, `RETRY_MAX_DELAY_MS`, `RETRY_SERVER_DELAY_JITTER_MS`, `GEMINI_RETRY_DELAY_SAFETY_MS`, `VENDOR_MAX_ATTEMPTS`, `GEMINI_CALL_TIMEOUT_MS`, `EXTRACTION_DEADLINE_MS`, `EXTRACTION_CONCURRENCY`, `GEMINI_RATE_LIMIT_MAX`, `GEMINI_RATE_LIMIT_WINDOW_MS`) come from environment variables, so tests can shrink the 15-minute deadline to seconds. The per-code max attempts for extraction are constants (`AI_MAX_ATTEMPTS` in `src/retry/retry-policy.ts`), because they follow from the error classification above rather than from the environment.
+All limits (`RETRY_BASE_DELAY_MS`, `RETRY_MAX_DELAY_MS`, `RETRY_SERVER_DELAY_JITTER_MS`, `GEMINI_RETRY_DELAY_SAFETY_MS`, `VENDOR_MAX_ATTEMPTS`, `VENDOR_RETRY_MAX_DELAY_MS`, `GEMINI_CALL_TIMEOUT_MS`, `EXTRACTION_DEADLINE_MS`, `EXTRACTION_CONCURRENCY`, `GEMINI_RATE_LIMIT_MAX`, `GEMINI_RATE_LIMIT_WINDOW_MS`) come from environment variables, so tests can shrink the 15-minute deadline to seconds. The per-code max attempts for extraction are constants (`AI_MAX_ATTEMPTS` in `src/retry/retry-policy.ts`), because they follow from the error classification above rather than from the environment.
 
 ## Rejected options
 

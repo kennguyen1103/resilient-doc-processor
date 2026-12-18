@@ -19,7 +19,8 @@ describe('extraction processor (integration)', () => {
   });
 
   const run = async (env: NodeJS.ProcessEnv): Promise<TestWorker> => {
-    worker = await startWorker({ RETRY_BASE_DELAY_MS: '50', ...env });
+    // The submission consumer is stopped, so the run ends in EXTRACTED (T17 has its own tests).
+    worker = await startWorker({ RETRY_BASE_DELAY_MS: '50', ...env }, { runSubmission: false });
     return worker;
   };
 

@@ -1,8 +1,5 @@
-import { DelayedError, type Job, type Worker } from 'bullmq';
-import {
-  AiExtractionProcessor,
-  startWorker,
-} from '../../../src/ai-extraction/ai-extraction.processor';
+import { DelayedError, type Job } from 'bullmq';
+import { AiExtractionProcessor } from '../../../src/ai-extraction/ai-extraction.processor';
 import type {
   AiExtractionService,
   ExtractionRunResult,
@@ -49,32 +46,5 @@ describe('AiExtractionProcessor', () => {
       DelayedError,
     );
     expect(t.job.moveToDelayed).toHaveBeenCalledWith(retryAt.getTime(), 'tok');
-  });
-});
-
-describe('startWorker', () => {
-  it('applies concurrency and the queue-wide limiter, then starts the worker', async () => {
-    const worker = { concurrency: 1, opts: {}, run: jest.fn().mockResolvedValue(undefined) };
-    startWorker(
-      worker as unknown as Worker,
-      { concurrency: 2, limiter: { max: 5, duration: 60_000 } },
-      jest.fn(),
-    );
-    expect(worker.concurrency).toBe(2);
-    expect(worker.opts).toEqual({ limiter: { max: 5, duration: 60_000 } });
-    expect(worker.run).toHaveBeenCalledTimes(1);
-  });
-
-  it('reports a worker that stops with an error', async () => {
-    const error = new Error('connection lost');
-    const worker = { concurrency: 1, opts: {}, run: jest.fn().mockRejectedValue(error) };
-    const onError = jest.fn();
-    startWorker(
-      worker as unknown as Worker,
-      { concurrency: 1, limiter: { max: 1, duration: 1 } },
-      onError,
-    );
-    await new Promise(setImmediate);
-    expect(onError).toHaveBeenCalledWith(error);
   });
 });

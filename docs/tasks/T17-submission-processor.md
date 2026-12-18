@@ -2,7 +2,7 @@
 
 - **Depends on:** [T14](T14-extraction-processor.md), [T16](T16-vendor-adapter.md)
 - **ADRs:** [ADR-0001](../adr/0001-gemini-retry-strategy.md), [ADR-0002](../adr/0002-vendor-submission-tracking.md)
-- **Status:** Not started
+- **Status:** Done
 
 `src/vendor-submission/vendor-submission.processor.ts`, `@Processor('submission')`, kept thin: it reads the job data and delegates to `src/vendor-submission/vendor-submission.service.ts`, which calls `VENDOR_PORT`, `RetryPolicy` and the TypeORM repositories:
 
@@ -15,7 +15,7 @@
 
 AC (integration tests)
 
-- [ ] `5xx_then_ok` → job `COMPLETED`, one record in the vendor (`/__admin/state`), several `vendor_submissions` rows.
-- [ ] `accept_then_timeout` → job `COMPLETED`, still one record in the vendor.
-- [ ] `5xx_always` → job `FAILED` at `SUBMISSION`, `extraction` still present, Gemini called once.
-- [ ] Vendor stopped then started again within the retry window → job `COMPLETED`.
+- [x] `5xx_then_ok` → job `COMPLETED`, one record in the vendor (`/__admin/state`), several `vendor_submissions` rows.
+- [x] `accept_then_timeout` → job `COMPLETED`, still one record in the vendor.
+- [x] `5xx_always` → job `FAILED` at `SUBMISSION`, `extraction` still present, Gemini called once.
+- [x] Vendor stopped then started again within the retry window → job `COMPLETED`.

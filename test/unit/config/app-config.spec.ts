@@ -48,7 +48,12 @@ describe('loadConfig', () => {
       health: { timeoutMs: 2000 },
       upload: { dir: './uploads', maxBytes: 10485760 },
       retry: { baseDelayMs: 2000, maxDelayMs: 300000, serverDelayJitterMs: 3000 },
-      vendor: { baseUrl: 'http://localhost:4000', timeoutMs: 10000 },
+      vendor: {
+        baseUrl: 'http://localhost:4000',
+        timeoutMs: 10000,
+        maxAttempts: 8,
+        retryMaxDelayMs: 600000,
+      },
     });
   });
 
@@ -99,14 +104,30 @@ describe('loadConfig', () => {
       ...REQUIRED,
       VENDOR_BASE_URL: 'http://mock-vendor:4000/',
       VENDOR_TIMEOUT_MS: '2500',
+      VENDOR_MAX_ATTEMPTS: '3',
+      VENDOR_RETRY_MAX_DELAY_MS: '60000',
     });
-    expect(config.vendor).toEqual({ baseUrl: 'http://mock-vendor:4000', timeoutMs: 2500 });
+    expect(config.vendor).toEqual({
+      baseUrl: 'http://mock-vendor:4000',
+      timeoutMs: 2500,
+      maxAttempts: 3,
+      retryMaxDelayMs: 60000,
+    });
   });
 
   it('rejects invalid vendor settings without echoing the values', () => {
-    expect(problemsFor({ VENDOR_BASE_URL: 'ftp://secret-host', VENDOR_TIMEOUT_MS: '0' })).toEqual([
+    expect(
+      problemsFor({
+        VENDOR_BASE_URL: 'ftp://secret-host',
+        VENDOR_TIMEOUT_MS: '0',
+        VENDOR_MAX_ATTEMPTS: '0',
+        VENDOR_RETRY_MAX_DELAY_MS: 'soon',
+      }),
+    ).toEqual([
       'VENDOR_BASE_URL: must be an http(s) URL',
       'VENDOR_TIMEOUT_MS: must be a positive integer',
+      'VENDOR_MAX_ATTEMPTS: must be a positive integer',
+      'VENDOR_RETRY_MAX_DELAY_MS: must be a positive integer',
     ]);
   });
 

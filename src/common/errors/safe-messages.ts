@@ -33,6 +33,10 @@ export const SAFE_MESSAGES = {
   AI_CONFIG_ERROR: 'The extraction service is misconfigured. Retry the job after it is fixed.',
   AI_REJECTED: 'The extraction service could not process this document.',
   AI_DEADLINE_EXCEEDED: 'Extraction did not finish in time. Retry the job later.',
+  // Submission (T17, ADR-0002). The extraction is kept; only the submission needs a retry.
+  VENDOR_UNAVAILABLE: 'The vendor service is unavailable. Retry the job later.',
+  VENDOR_RATE_LIMITED: 'The vendor service is rate limited. Retry the job later.',
+  VENDOR_REJECTED: 'The vendor rejected the submitted data.',
 } as const;
 
 export type ErrorCode = keyof typeof SAFE_MESSAGES;

@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
 import type { DataSource } from 'typeorm';
+import { createMockVendorServer, type MockVendorSettings } from '../../mock-vendor/src/mock-vendor';
 import { AiExtractionProcessor } from '../../src/ai-extraction/ai-extraction.processor';
 import { WorkerModule } from '../../src/app/worker.module';
 import { LOGGER } from '../../src/common/logging/logger';
@@ -19,13 +20,24 @@ import type { JobStatus } from '../../src/document-jobs/job-status';
 import { buildQueueOptions } from '../../src/queue/queue-options';
 import { EXTRACTION_QUEUE, SUBMISSION_QUEUE } from '../../src/queue/queue-names';
 import { StorageService } from '../../src/storage/storage.service';
+import { VendorSubmissionProcessor } from '../../src/vendor-submission/vendor-submission.processor';
 import { createCapturingLogger } from './log-capture';
 
 /** Row values a test may set; `extraction_result` is left to the worker. */
 type SeedValues = Partial<Omit<DocumentJob, 'extractionResult'>>;
 
+export interface TestWorkerOptions {
+  /** Startup settings of the in-process mock vendor. */
+  vendor?: Partial<MockVendorSettings>;
+  /** false: stop the `submission` consumer, so extraction tests can observe EXTRACTED. */
+  runSubmission?: boolean;
+}
+
 export interface TestWorker {
   moduleRef: TestingModule;
+  /** The mock vendor the worker submits to (`VENDOR_BASE_URL`); may be closed and re-listened. */
+  vendor: ReturnType<typeof createMockVendorServer>;
+  vendorPort: number;
   db: DataSource;
   extractionQueue: Queue;
   submissionQueue: Queue;
@@ -38,11 +50,17 @@ export interface TestWorker {
 
 /**
  * The worker module on real MySQL and Redis from .env (`docker compose up -d mysql redis`), with
- * the mock Gemini adapter, uploads in a temporary directory and a BullMQ prefix of its own, so
- * jobs from other runs or from development in the same Redis are never picked up.
+ * the mock Gemini adapter, an in-process mock vendor on a random port, uploads in a temporary
+ * directory and a BullMQ prefix of its own, so jobs from other runs or from development in the
+ * same Redis are never picked up.
  */
-export async function startWorker(env: NodeJS.ProcessEnv = {}): Promise<TestWorker> {
+export async function startWorker(
+  env: NodeJS.ProcessEnv = {},
+  options: TestWorkerOptions = {},
+): Promise<TestWorker> {
   const uploadDir = await mkdtemp(join(tmpdir(), 'worker-it-'));
+  const vendor = createMockVendorServer(options.vendor);
+  const { port: vendorPort, baseUrl: vendorBaseUrl } = await vendor.listen();
   const config = loadConfig({
     ...process.env,
     NODE_ENV: 'test',
@@ -51,6 +69,7 @@ export async function startWorker(env: NodeJS.ProcessEnv = {}): Promise<TestWork
     MOCK_GEMINI_LATENCY_MS: '20',
     GEMINI_RATE_LIMIT_MAX: '1000',
     GEMINI_RATE_LIMIT_WINDOW_MS: '1000',
+    VENDOR_BASE_URL: vendorBaseUrl,
     ...env,
   });
   const prefix = `it-${randomUUID()}`;
@@ -63,6 +82,8 @@ export async function startWorker(env: NodeJS.ProcessEnv = {}): Promise<TestWork
     .useValue({ ...buildQueueOptions(config), prefix })
     .compile();
   await moduleRef.init();
+  const submissionWorker = moduleRef.get(VendorSubmissionProcessor).worker;
+  if (options.runSubmission === false) await submissionWorker.close();
 
   const db = moduleRef.get<DataSource>(getDataSourceToken());
   const extractionQueue = moduleRef.get<Queue>(getQueueToken(EXTRACTION_QUEUE));
@@ -106,6 +127,8 @@ export async function startWorker(env: NodeJS.ProcessEnv = {}): Promise<TestWork
 
   return {
     moduleRef,
+    vendor,
+    vendorPort,
     db,
     extractionQueue,
     submissionQueue,
@@ -114,14 +137,17 @@ export async function startWorker(env: NodeJS.ProcessEnv = {}): Promise<TestWork
     close: async () => {
       // Stop consuming first; the module closes the DataSource and queues, so clean up before it.
       await moduleRef.get(AiExtractionProcessor).worker.close();
+      await submissionWorker.close();
       for (const queue of [extractionQueue, submissionQueue]) {
         await queue.obliterate({ force: true });
       }
       for (const id of created) {
+        await db.query('DELETE FROM vendor_submissions WHERE job_id = ?', [id]);
         await db.query('DELETE FROM job_attempts WHERE job_id = ?', [id]);
         await db.query('DELETE FROM document_jobs WHERE id = ?', [id]);
       }
       await moduleRef.close();
+      await vendor.close();
       await rm(uploadDir, { recursive: true, force: true });
     },
   };

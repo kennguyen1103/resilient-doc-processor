@@ -381,7 +381,18 @@
           "INVALID_IDEMPOTENCY_KEY",
           "QUEUE_UNAVAILABLE",
           "INVALID_JOB_ID",
-          "JOB_NOT_FOUND"
+          "JOB_NOT_FOUND",
+          "AI_RATE_LIMITED",
+          "AI_QUOTA_EXHAUSTED",
+          "AI_UNAVAILABLE",
+          "AI_TIMEOUT",
+          "AI_INVALID_RESPONSE",
+          "AI_CONFIG_ERROR",
+          "AI_REJECTED",
+          "AI_DEADLINE_EXCEEDED",
+          "VENDOR_UNAVAILABLE",
+          "VENDOR_RATE_LIMITED",
+          "VENDOR_REJECTED"
         ]
       },
       "ErrorBodyDto": {

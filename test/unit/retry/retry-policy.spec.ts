@@ -1,8 +1,10 @@
 import { ClassifiedAiError, type AiErrorCode } from '../../../src/ai-extraction/ports/ai-error';
 import type { Clock } from '../../../src/common/clock';
+import { ClassifiedVendorError } from '../../../src/vendor-submission/ports/vendor-error';
 import {
   AI_MAX_ATTEMPTS,
   RetryPolicy,
+  vendorMaxAttempts,
   type RetryDecision,
   type RetryPolicyOptions,
 } from '../../../src/retry/retry-policy';
@@ -174,5 +176,42 @@ describe('RetryPolicy', () => {
       expect(delay).toBeLessThanOrEqual(17_000);
     }
     expect(decision).toEqual({ action: 'fail', reason: 'MAX_ATTEMPTS' });
+  });
+
+  describe('vendor limits', () => {
+    const vendor = (random = 0) =>
+      policy(random, { maxDelayMs: 600_000, maxAttempts: vendorMaxAttempts(8) });
+
+    it('retries VENDOR_UNAVAILABLE and VENDOR_RATE_LIMITED up to VENDOR_MAX_ATTEMPTS', () => {
+      for (const code of ['VENDOR_UNAVAILABLE', 'VENDOR_RATE_LIMITED'] as const) {
+        const error = new ClassifiedVendorError(code);
+        expect(vendor().decide({ error, attemptNo: 7 }).action).toBe('retry');
+        expect(vendor().decide({ error, attemptNo: 8 })).toEqual({
+          action: 'fail',
+          reason: 'MAX_ATTEMPTS',
+        });
+      }
+    });
+
+    it('fails VENDOR_REJECTED on the first attempt', () => {
+      const error = new ClassifiedVendorError('VENDOR_REJECTED', { httpStatus: 422 });
+      expect(vendor().decide({ error, attemptNo: 1 })).toEqual({
+        action: 'fail',
+        reason: 'NOT_RETRYABLE',
+      });
+    });
+
+    it('caps the backoff at the vendor delay cap', () => {
+      const error = new ClassifiedVendorError('VENDOR_UNAVAILABLE', { httpStatus: 503 });
+      expect(delayOf(vendor(1).decide({ error, attemptNo: 7 }))).toBe(2_000 * 2 ** 6);
+      expect(
+        delayOf(
+          policy(1, { maxDelayMs: 100_000, maxAttempts: vendorMaxAttempts(8) }).decide({
+            error,
+            attemptNo: 7,
+          }),
+        ),
+      ).toBe(100_000);
+    });
   });
 });

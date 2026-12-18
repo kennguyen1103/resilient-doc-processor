@@ -1,5 +1,6 @@
 import type { AiErrorCode } from '../ai-extraction/ports/ai-error';
 import type { Clock } from '../common/clock';
+import type { VendorErrorCode } from '../vendor-submission/ports/vendor-error';
 
 /** What the policy needs from a classified error. `ClassifiedAiError` and `ClassifiedVendorError` fit. */
 export interface RetryableFailure {
@@ -31,6 +32,15 @@ export const AI_MAX_ATTEMPTS: Readonly<Record<AiErrorCode, number>> = {
   AI_REJECTED: 1,
   AI_DEADLINE_EXCEEDED: 1,
 };
+
+/** Max attempts per vendor error code (ADR-0002): `VENDOR_MAX_ATTEMPTS` for retryable codes. */
+export function vendorMaxAttempts(maxAttempts: number): Readonly<Record<VendorErrorCode, number>> {
+  return {
+    VENDOR_UNAVAILABLE: maxAttempts,
+    VENDOR_RATE_LIMITED: maxAttempts,
+    VENDOR_REJECTED: 1,
+  };
+}
 
 export type RetryFailReason = 'NOT_RETRYABLE' | 'MAX_ATTEMPTS' | 'DEADLINE_EXCEEDED';
 
