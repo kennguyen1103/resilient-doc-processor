@@ -4,7 +4,7 @@
 - **ADRs:** none
 - **Status:** Not started
 
-- Multi-stage `Dockerfile`, `node:20-alpine`, non-root user, one image used by both `api` and `worker` (different commands), `HEALTHCHECK` on the API.
+- Multi-stage `Dockerfile`, `node:24-alpine`, non-root user, one image used by both `api` and `worker` (different commands), `HEALTHCHECK` on the API.
 - `.dockerignore` excludes `node_modules`, `.env`, `uploads/`, `.git`, `.claude/`.
 - `docker-compose.yml` services:
   - `mysql` (8.x, healthcheck, named volume)

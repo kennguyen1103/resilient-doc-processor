@@ -2,7 +2,7 @@
 
 - **Depends on:** [T02](T02-scaffold-the-project.md)
 - **ADRs:** none
-- **Status:** Not started
+- **Status:** Done
 
 - `src/config/`: environment parsed and validated with Zod at startup. Missing or invalid variables stop the process with a list of the problems (names only, never values).
 - `.env.example` lists every variable with a safe default or a placeholder.
@@ -12,5 +12,5 @@
 
 AC
 
-- [ ] Starting with `GEMINI_MODE=real` and no `GEMINI_API_KEY` exits with a clear message.
-- [ ] One request produces API and worker log lines with the same correlation ID.
+- [x] Starting with `GEMINI_MODE=real` and no `GEMINI_API_KEY` exits with a clear message.
+- [x] One request produces API and worker log lines with the same correlation ID.

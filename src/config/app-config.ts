@@ -1,0 +1,59 @@
+import { envSchema } from './env.schema';
+
+export type NodeEnv = 'development' | 'test' | 'production';
+export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+export type GeminiMode = 'real' | 'mock';
+
+/**
+ * Validated application configuration. Also the DI token: inject `AppConfig` in services,
+ * replace it in tests with `Test.overrideProvider(AppConfig)`.
+ */
+export abstract class AppConfig {
+  abstract readonly nodeEnv: NodeEnv;
+  abstract readonly port: number;
+  abstract readonly logLevel: LogLevel;
+  abstract readonly gemini: {
+    readonly mode: GeminiMode;
+    readonly apiKey: string | undefined;
+  };
+}
+
+/** Thrown when the environment is invalid. The message lists variable names and rules only. */
+export class ConfigValidationError extends Error {
+  constructor(readonly problems: readonly string[]) {
+    super(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'ConfigValidationError';
+  }
+}
+
+/** Parses and validates the environment. Empty strings count as unset (`KEY=` in .env). */
+export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
+  const cleaned = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    const problems = result.error.issues.map(
+      (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
+    );
+    throw new ConfigValidationError(problems);
+  }
+  const e = result.data;
+  return {
+    nodeEnv: e.NODE_ENV,
+    port: e.PORT,
+    logLevel: e.LOG_LEVEL,
+    gemini: { mode: e.GEMINI_MODE, apiKey: e.GEMINI_API_KEY },
+  };
+}
+
+/** For the entrypoints: validates before Nest boots, prints the problems and exits on failure. */
+export function loadConfigOrExit(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  try {
+    return loadConfig(env);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(1);
+    }
+    throw error;
+  }
+}

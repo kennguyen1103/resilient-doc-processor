@@ -2,9 +2,9 @@
 
 - **Depends on:** none
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
-- NestJS + TypeScript (`strict: true`), Node 20.
+- NestJS 11 (CommonJS) + TypeScript (`strict: true`), Node 24 LTS.
 - Two entrypoints: `src/main.api.ts` (HTTP) and `src/main.worker.ts` (`NestFactory.createApplicationContext`, no HTTP).
 - Folder layout as in `CLAUDE.md`: plain NestJS feature modules. Only `src/ai-extraction/` and `src/vendor-submission/` have `ports/` and `adapters/` subfolders.
 - ESLint + Prettier, with rules that enforce the ports-and-adapters boundary for Gemini and the vendor:
@@ -17,9 +17,9 @@
 
 AC
 
-- [ ] `npm run lint`, `npm test` and `npm run build` pass on a clean clone.
-- [ ] Each of these fails lint (check each once, do not commit them):
+- [x] `npm run lint`, `npm test` and `npm run build` pass on a clean clone.
+- [x] Each of these fails lint (check each once, do not commit them):
   - a processor or service importing from `src/ai-extraction/adapters/...`;
   - `@google/genai` imported outside `src/ai-extraction/adapters/`;
   - `fetch` called outside an `adapters/` folder.
-- [ ] `src/ai-extraction/ai-extraction.module.ts` importing from its own `adapters/` folder passes lint.
+- [x] `src/ai-extraction/ai-extraction.module.ts` importing from its own `adapters/` folder passes lint.

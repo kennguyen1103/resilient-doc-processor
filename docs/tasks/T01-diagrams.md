@@ -2,17 +2,17 @@
 
 - **Depends on:** none
 - **ADRs:** none
-- **Status:** Not started
+- **Status:** Done
 
 Draw the diagrams in Mermaid before writing any code. GitHub renders Mermaid natively, so Mermaid is the only format: no draw.io and no exported images. Put each diagram in a ` ```mermaid ` block in a Markdown file under `docs/architecture/`, with a short paragraph explaining what it shows:
 
-- [ ] C4 context
-- [ ] C4 container
-- [ ] Worker components
-- [ ] Job lifecycle (state diagram)
-- [ ] Sequence: happy path
-- [ ] Sequence: Gemini 429 retry
-- [ ] Sequence: vendor 5xx retry
+- [x] C4 context
+- [x] C4 container
+- [x] Worker components
+- [x] Job lifecycle (state diagram)
+- [x] Sequence: happy path
+- [x] Sequence: Gemini 429 retry
+- [x] Sequence: vendor 5xx retry
 
 ## C4 diagrams: use a flowchart with C4 styling
 

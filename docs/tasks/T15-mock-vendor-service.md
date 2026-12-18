@@ -4,7 +4,7 @@
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
 - **Status:** Not started
 
-`mock-vendor/` is its own small Node service (no runtime dependencies) with its own `Dockerfile`, added to Compose on port 4000.
+`mock-vendor/` is its own small Node 24 service (no runtime dependencies) with its own `Dockerfile` (`node:24-alpine`), added to Compose on port 4000.
 
 API
 
