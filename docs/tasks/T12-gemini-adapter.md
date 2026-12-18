@@ -2,7 +2,7 @@
 
 - **Depends on:** [T10](T10-core-domain-ports-and-errors.md), [T11](T11-retry-policy.md)
 - **ADRs:** [ADR-0001](../adr/0001-gemini-retry-strategy.md), [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
-- **Status:** Not started
+- **Status:** Done
 
 `src/ai-extraction/adapters/` (the only folder allowed to call Gemini; see T02 lint rules):
 
@@ -13,4 +13,4 @@
 
 AC
 
-- [ ] Unit tests feed recorded responses (success, placeholder values, 429, 503, 404, 401, 400) and get the expected result or error code.
+- [x] Unit tests feed recorded responses (success, placeholder values, 429, 503, 404, 401, 400) and get the expected result or error code.

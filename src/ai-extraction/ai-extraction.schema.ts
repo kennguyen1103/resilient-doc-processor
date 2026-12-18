@@ -13,6 +13,8 @@ export const extractionSchema = z.strictObject({
   documentNumber: z.string().trim().min(1),
   documentDate: z.iso.date(),
   totalAmount: z.number(),
+  /** Total tax, when the document shows one; line items plus tax add up to `totalAmount`. */
+  taxAmount: z.number().nonnegative().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   items: z.array(extractionItemSchema).min(1),
 });
@@ -47,7 +49,7 @@ const PLACEHOLDER_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * Checks the shape (Zod) and then the business rules: line items add up to `totalAmount`,
+ * Checks the shape (Zod) and then the business rules: line items plus tax add up to `totalAmount`,
  * `totalAmount > 0`, no placeholder text. Issues carry field paths and reason codes only, so
  * they are safe to log and to store with the attempt.
  */
@@ -82,7 +84,8 @@ function businessRuleIssues(extraction: Extraction): ExtractionIssue[] {
 
   // Compare in integer cents so 0.1 + 0.2 equals 0.3.
   const itemsCents = extraction.items.reduce((sum, item) => sum + toCents(item.amount), 0);
-  if (itemsCents !== toCents(extraction.totalAmount)) {
+  const taxCents = toCents(extraction.taxAmount ?? 0);
+  if (itemsCents + taxCents !== toCents(extraction.totalAmount)) {
     issues.push({ path: 'items', reason: 'ITEMS_SUM_MISMATCH' });
   }
 

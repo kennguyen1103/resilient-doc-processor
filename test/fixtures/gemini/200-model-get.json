@@ -1,0 +1,10 @@
+{
+  "source": "synthetic: no capture exists; rebuilt in the documented google.rpc / Model shape",
+  "synthetic": true,
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8",
+    "date": "Thu, 17 Dec 2026 08:00:00 GMT"
+  },
+  "text": "{\n  \"name\": \"models/gemini-3.8-flash\",\n  \"version\": \"3.8\",\n  \"displayName\": \"Gemini 3.8 Flash\",\n  \"inputTokenLimit\": 1048576,\n  \"outputTokenLimit\": 65536,\n  \"supportedGenerationMethods\": [\n    \"generateContent\",\n    \"countTokens\"\n  ]\n}\n"
+}

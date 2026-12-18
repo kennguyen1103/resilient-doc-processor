@@ -1,0 +1,20 @@
+{
+  "source": "captured from the live API (2026-12-17T07-15-00-273Z-extract-200.json)",
+  "status": 200,
+  "ms": 125895,
+  "headers": {
+    "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+    "content-encoding": "gzip",
+    "content-type": "application/json; charset=UTF-8",
+    "date": "Thu, 17 Dec 2026 07:15:00 GMT",
+    "server": "scaffolding on HTTPServer2",
+    "server-timing": "gfet4t7; dur=125559",
+    "transfer-encoding": "chunked",
+    "vary": "Origin, X-Origin, Referer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+    "x-gemini-service-tier": "standard",
+    "x-xss-protection": "0"
+  },
+  "text": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\\"documentType\\\":\\\"invoice\\\",\\\"totalAmount\\\":0.0,\\\"currency\\\":\\\"USD\\\",\\\"items\\\":[{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0},{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0},{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0},{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0},{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0},{\\\"description\\\":\\\"Your Description\\\",\\\"amount\\\":0.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":0.0}],\\\"documentDate\\\":\\\"2022-06-26\\\",\\\"documentNumber\\\":\\\"INV-12345-1\\\"}\",\n            \"thoughtSignature\": \"Es8HCswHAVjVB3tcDQ2qVx1DP9+G9lhf0v+TloRUQ0ZFDRNPEMVfVPIS698RJ3xDhSBx2Fwdlyvsi1Vp5a1I+KCKl1jAB0fFLktZbdXnemuqVoP3kTJa+OCd8L+v7pNYRqyWDNFxziHpZg/z8A8nJP+G66GW7Ez1JuR/6PZHx58u10lnEi3WpICXSVL8q5xCkcySN0zeBsoVB9XtoMGyfyBDxZIqvyhiYfdTyFnUiotFkZ5PDndgJ4PdVthiJ2niVidZT/1QlQb0kRaAzht1Sp5hPaqZZVqp6LMztffPQa87aSkoadI+LJHJzEUNcsDS1BxZHJSuVTjd8LBQz4ioGBa64ZIDJb1t3EYyRNMUWKrB4VT4W1Bd+6MP1+ZixVR99USAwnHNOjUdfS9/CW+MzwTEvfQ+pNz0c5qlUCEgSSYxQYeK8JDLdXZ7+l3HG8KwzjHRuz81yzRnCRzN7Qu3Kev1A7TzhPH9gV6Jq6QNq59y7zCcbqrJRKFBlagjtQ4wLU6bgqo4YtjHrP62hWLmvN6I5zGX/0O0DhdTafOMr0yicOY/LPZoGfccbRfl5YGxQi5el5jOppHJcg/bxw9mExOLlCglzQWpfOcQ8F3DJgC7T5PfUh/ChMTWRj22GHcwaAenr7ZZqhgNy/y7vcxRU1WMyqI/Vnv1INcXIORMg61b/6n35sCuXaB4qR6zoV0BJz2lcz3qrFwc+daGufobbLsNBkJj+gZn7AAiekcpjvHTP7xBYMlkRnubSMw6FJjrqCeIrrthGNxQSRSSQwgyCETIsD2EGY8uFJHPj0m6hhK7PU45dswRlh0ge7bNv5vdElLAjbV7iHVtdiBiys50dUHlhuzwszVD//mxINhDltyq3K/0ICBJ7jY5QIVv74u7UrYklr2evVrldrSBlQWhwQKh95T5K/akPQFcWhDgNBQxjWJ6UA+LEMZ7UVhKm8TwHFyL1YJxDcbcC1Sv8l0lFS6KX4SUKR6cB/ZBlDjWeXoQZQ0mRwWiVUvVxFJL417M3LwsYeQnblUa6WygTrmBQzEzUELtsirV6X6LjDmnB3LX1wTVHUG8oC52CSHQmz1EjWaF+j17FEologM/+qwdRCeNEfoyGJLdy6SInU0azYkY6gYxQglnUucHyeLPC1JVS4idpYPCPoDImzzi8bk3uuXAVPL7mgROJ00xisS3odqO5PKzVYEzcQUBvMD/oecW9ctUaNWPmN7Tg+qAiT4ar5vPY5KuwGcGOHAcT5ZbL8mcrCQmaLLFF55ZIuCUe6ti+xqT9cJR374g2cEg/yrXuccR\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 1130,\n    \"candidatesTokenCount\": 191,\n    \"totalTokenCount\": 1683,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 38\n      },\n      {\n        \"modality\": \"IMAGE\",\n        \"tokenCount\": 1092\n      }\n    ],\n    \"thoughtsTokenCount\": 362,\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.8-flash\",\n  \"responseId\": \"dosja-CyLPKZ0-kPwISp2Qg\"\n}\n"
+}

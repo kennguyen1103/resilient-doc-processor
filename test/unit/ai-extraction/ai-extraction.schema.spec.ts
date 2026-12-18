@@ -49,7 +49,33 @@ describe('validateExtraction', () => {
     expect(validateExtraction(input).ok).toBe(true);
   });
 
+  it('adds taxAmount to the line items (a taxed invoice: 145.00 + 9.06 = 154.06)', () => {
+    const input = extraction({
+      totalAmount: 154.06,
+      taxAmount: 9.06,
+      items: [
+        { description: 'Front and rear brake cables', amount: 100 },
+        { description: 'New set of pedal arms', amount: 30 },
+        { description: 'Labor 3hrs', amount: 15 },
+      ],
+    });
+    expect(validateExtraction(input)).toEqual({ ok: true, extraction: input });
+  });
+
+  it('accepts a zero taxAmount and refuses a negative one', () => {
+    expect(validateExtraction(extraction({ taxAmount: 0 })).ok).toBe(true);
+    expect(issuesOf(extraction({ taxAmount: -1 }))).toEqual(
+      expect.arrayContaining([{ path: 'taxAmount', reason: 'SCHEMA_TOO_SMALL' }]),
+    );
+  });
+
   describe('business rules', () => {
+    it('refuses a taxAmount that does not close the gap to totalAmount', () => {
+      const input = extraction({ taxAmount: 10 });
+      expect(issuesOf(input)).toEqual([{ path: 'items', reason: 'ITEMS_SUM_MISMATCH' }]);
+      expectNoValues(input, ['1234.5', '10']);
+    });
+
     it('refuses line items that do not add up to totalAmount', () => {
       const input = extraction({ totalAmount: 9876.54 });
       const issues = issuesOf(input);

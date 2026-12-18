@@ -1,0 +1,20 @@
+{
+  "source": "captured from the live API (2026-12-17T07-24-50-603Z-extract-200.json)",
+  "status": 200,
+  "ms": 241058,
+  "headers": {
+    "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+    "content-encoding": "gzip",
+    "content-type": "application/json; charset=UTF-8",
+    "date": "Thu, 17 Dec 2026 07:24:50 GMT",
+    "server": "scaffolding on HTTPServer2",
+    "server-timing": "gfet4t7; dur=239871",
+    "transfer-encoding": "chunked",
+    "vary": "Origin, X-Origin, Referer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+    "x-gemini-service-tier": "standard",
+    "x-xss-protection": "0"
+  },
+  "text": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\\"documentType\\\":\\\"invoice\\\",\\\"totalAmount\\\":154.06,\\\"currency\\\":\\\"USD\\\",\\\"items\\\":[{\\\"description\\\":\\\"Front and rear brake cables\\\",\\\"amount\\\":100.0,\\\"quantity\\\":1.0,\\\"unitPrice\\\":100.0},{\\\"description\\\":\\\"New set of pedal arms\\\",\\\"amount\\\":30.0,\\\"quantity\\\":2.0,\\\"unitPrice\\\":15.0},{\\\"description\\\":\\\"Labor 3hrs\\\",\\\"amount\\\":15.0,\\\"quantity\\\":3.0,\\\"unitPrice\\\":5.0}],\\\"documentDate\\\":\\\"2019-02-11\\\",\\\"documentNumber\\\":\\\"US-001\\\"}\",\n            \"thoughtSignature\": \"ErUICrIIAVjVB3sTAqna9Hy18wC54AoG1hmDZ0XNGXlm8ahRgzDOerk34wOLLNCBJPejXF/GU+gK1Rdq24P7J92eZgU0sKxjSzg+qbV0l33aKlFZzd0LpKRzjvA1P1ANcImesZcvgO6Y4B5xqij0emi0J9FBv80wsnenH6PL3IAX59AIqNoZqW36I6/22VwUmBJT0pMtWjyVwM9dzYDgIiwbwPfLYDJFk2jmQ2juVh8kJA7tJRsbOi5SLYnvzKSE+0nYk7F0VdwXKchNi+hwKPORvrc7IeJGdkF0yt4wkckpfQ/8Ffn7A6TemPOdEgdrZEiQYnMoJ/cpOmbm5MuNZYAy5BoidtWmxj+YSzZHB19FTbJSbGl7NrqDJtqByU9KcKQWfKZY3iqCPJzblwCmC+cZ9HP9ndam4BWsgKpmbg8xPmhjZWXC3LYjoWW0OL0kd9wbHFBka1FnSTRrdbMKOP9SLQBOfNJ2KgwqMMRTlMs12/1ab/Y5umj5KYAt08Ki93WknZNBz8rhN0wqGw8ajITOaGNpDfoSVPrWBvjnCFZXLmSgyFgW7z7W+hB49rutNmz05t/N7WvqrGnBiOf94aVK3tP18TDB3VtG+1dCajrhVYDcRHvOfAcAgBZAcuuE7c7oDhEFL7kF2thWUo83dMP8Lazmi5A6rs6cLDJjNJ5ynYcEhMZ0eCudBtAxpz2NddftO+npa5iwJeNwC95sQclmeR2qp27Fcbx058hfVM+Zqo+pQB0CvO+5pJWx2h/9ScNSR5zvyDppKPRlp4JoTvKV8mNWFyOliqPAZfFTUtirz2QzEiipDnojbJ8bgt0c69IzQbkhjdR8/gEA2SK8MmhSRIDHU/vleHiKzxP7vulsqJmwSluFKoeyyPNnrsjrJR5oSfZXer9W1HNW/qhV37JI5ly2+NKgu5pbP24ZZW15aBuPBG/JxpBRBsozXBf4pW9RWZya/7jo8z/ySQMyAdMWxEkmFxOkfLMYbcFkWG5QcOJJSgWStjBu9c8mprC3I/2ImWmmpmbzF26iC3XI1p67CoYibMRoV5jPVnM5geXCNg87z2G3mO7HyXvfLoyOJwqsn9S+Ys6z1FZD1d35egi8MFELhkGvLG/n8n8KDMYnUcsJJdMiloe/dnDZPFnYEJzUXtrueFCwSayJE1BqS44ZyQBSoLXG8vTEKPxS5gdMSB6q64J5twVQSmwLUjZsU4RWoNQgjeYeu+bDZW8jbTpb/vh/UMpjkPhDqCrlRPP5/oNfqVQmMJ5zc89i1JjKuZfzrXl8N6kddYf2pVvsYglrqE/eWVTrzpcQvmT3WUV9UrSANS9zfpGIkZdKCNw6eIWogMlbQlDOLcL2VFUu3blju300JEt4mGY55BGxrqWTpjLtKDipt4fg0UBOMvF47ky4NC93WfoVnSI8wvvVB8aKfOPqUJdW\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 1130,\n    \"candidatesTokenCount\": 133,\n    \"totalTokenCount\": 1695,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 38\n      },\n      {\n        \"modality\": \"IMAGE\",\n        \"tokenCount\": 1092\n      }\n    ],\n    \"thoughtsTokenCount\": 432,\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.8-flash\",\n  \"responseId\": \"Uo0ja-GjL6G74t4PlMKS4AY\"\n}\n"
+}

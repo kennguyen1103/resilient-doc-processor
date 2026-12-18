@@ -15,6 +15,14 @@ export abstract class AppConfig {
   abstract readonly gemini: {
     readonly mode: GeminiMode;
     readonly apiKey: string | undefined;
+    /** Model name, e.g. `gemini-3.8-flash`; also checked once at worker start in real mode. */
+    readonly model: string;
+    /** REST base URL up to the API version, without a trailing slash. */
+    readonly baseUrl: string;
+    /** Each Gemini call is cancelled after this long (never longer than the stage deadline). */
+    readonly callTimeoutMs: number;
+    /** Added to `RetryInfo.retryDelay`, which is truncated to whole seconds. */
+    readonly retryDelaySafetyMs: number;
   };
   abstract readonly db: {
     readonly host: string;
@@ -77,7 +85,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
-    gemini: { mode: e.GEMINI_MODE, apiKey: e.GEMINI_API_KEY },
+    gemini: {
+      mode: e.GEMINI_MODE,
+      apiKey: e.GEMINI_API_KEY,
+      model: e.GEMINI_MODEL,
+      baseUrl: e.GEMINI_BASE_URL.replace(/\/+$/, ''),
+      callTimeoutMs: e.GEMINI_CALL_TIMEOUT_MS,
+      retryDelaySafetyMs: e.GEMINI_RETRY_DELAY_SAFETY_MS,
+    },
     db: {
       host: e.DB_HOST,
       port: e.DB_PORT,

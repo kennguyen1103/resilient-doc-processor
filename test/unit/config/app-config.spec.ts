@@ -19,7 +19,14 @@ describe('loadConfig', () => {
       nodeEnv: 'development',
       port: 3000,
       logLevel: 'info',
-      gemini: { mode: 'mock', apiKey: undefined },
+      gemini: {
+        mode: 'mock',
+        apiKey: undefined,
+        model: 'gemini-3.8-flash',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        callTimeoutMs: 180000,
+        retryDelaySafetyMs: 1000,
+      },
       db: {
         host: 'localhost',
         port: 3306,
@@ -147,7 +154,37 @@ describe('loadConfig', () => {
       GEMINI_API_KEY: 'key-123',
     });
     expect(config).toMatchObject({ nodeEnv: 'production', port: 8080, logLevel: 'warn' });
-    expect(config.gemini).toEqual({ mode: 'real', apiKey: 'key-123' });
+    expect(config.gemini).toMatchObject({ mode: 'real', apiKey: 'key-123' });
+  });
+
+  it('parses the Gemini settings and drops a trailing slash from the base URL', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      GEMINI_MODEL: 'gemini-x-pro',
+      GEMINI_BASE_URL: 'http://localhost:9999/v1beta/',
+      GEMINI_CALL_TIMEOUT_MS: '5000',
+      GEMINI_RETRY_DELAY_SAFETY_MS: '0',
+    });
+    expect(config.gemini).toMatchObject({
+      model: 'gemini-x-pro',
+      baseUrl: 'http://localhost:9999/v1beta',
+      callTimeoutMs: 5000,
+      retryDelaySafetyMs: 0,
+    });
+  });
+
+  it('rejects invalid Gemini settings without echoing the values', () => {
+    expect(
+      problemsFor({
+        GEMINI_BASE_URL: 'ftp://secret-host',
+        GEMINI_CALL_TIMEOUT_MS: '0',
+        GEMINI_RETRY_DELAY_SAFETY_MS: '-1',
+      }),
+    ).toEqual([
+      'GEMINI_BASE_URL: must be an http(s) URL',
+      'GEMINI_CALL_TIMEOUT_MS: must be a positive integer',
+      'GEMINI_RETRY_DELAY_SAFETY_MS: must be a non-negative integer',
+    ]);
   });
 
   it('requires GEMINI_API_KEY when GEMINI_MODE=real', () => {

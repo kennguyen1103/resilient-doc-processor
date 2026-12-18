@@ -1,6 +1,6 @@
 # T13 Mock Gemini adapter
 
-- **Depends on:** [T10](T10-core-domain-ports-and-errors.md)
+- **Depends on:** [T10](T10-core-domain-ports-and-errors.md), [T12](T12-gemini-adapter.md) (error classifier, response parser, `GeminiAdapter` for the real branch)
 - **ADRs:** [ADR-0003](../adr/0003-ports-and-adapters-for-external-dependencies.md)
 - **Status:** Not started
 

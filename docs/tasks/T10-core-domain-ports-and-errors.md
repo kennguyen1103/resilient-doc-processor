@@ -6,7 +6,7 @@
 
 Ports and adapters are only for Gemini and the vendor (ADR-0003, `CLAUDE.md`). This task adds the Gemini port and the shared types the processors need; nothing imports from `adapters/`.
 
-- `src/ai-extraction/ai-extraction.schema.ts`: `Extraction` type and Zod schema (`documentType`, `documentNumber`, `documentDate`, `totalAmount`, `currency`, `items[]`) plus business rules: line items sum to `totalAmount`, `totalAmount > 0`, no placeholder text such as "Your Description".
+- `src/ai-extraction/ai-extraction.schema.ts`: `Extraction` type and Zod schema (`documentType`, `documentNumber`, `documentDate`, `totalAmount`, optional `taxAmount`, `currency`, `items[]`) plus business rules: line items plus tax sum to `totalAmount`, `totalAmount > 0`, no placeholder text such as "Your Description".
 - `src/document-jobs/job-status.ts`: `JobStatus` and the allowed transitions (used to build the conditional `WHERE status IN (...)` updates).
 - `src/ai-extraction/ports/ai-error.ts`: `ClassifiedAiError`, `AiErrorCode` (`AI_RATE_LIMITED`, `AI_QUOTA_EXHAUSTED`, `AI_UNAVAILABLE`, `AI_TIMEOUT`, `AI_INVALID_RESPONSE`, `AI_CONFIG_ERROR`, `AI_REJECTED`, `AI_DEADLINE_EXCEEDED`).
 - `src/ai-extraction/ports/document-extraction.port.ts`: token `DOCUMENT_EXTRACTION_PORT` and `DocumentExtractionPort.extract(input, { timeoutMs, context: { jobId, attemptNo } })` → `{ extraction, meta }`. Input and output use our own types, never Gemini SDK or HTTP types.

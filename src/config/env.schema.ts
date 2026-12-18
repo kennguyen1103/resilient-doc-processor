@@ -41,6 +41,14 @@ export const envSchema = z
       .default('info'),
     GEMINI_MODE: z.enum(['real', 'mock'], { error: 'must be one of real, mock' }).default('mock'),
     GEMINI_API_KEY: z.string({ error: 'must be a string' }).optional(),
+    GEMINI_MODEL: requiredString().default('gemini-3.8-flash'),
+    GEMINI_BASE_URL: z
+      .url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
+      .default('https://generativelanguage.googleapis.com/v1beta'),
+    // Per-call timeout (ADR-0001): a real call took ~126 s under high demand.
+    GEMINI_CALL_TIMEOUT_MS: positiveInt(POSITIVE_INT_RULE).default(180_000),
+    // Added to RetryInfo.retryDelay, which Gemini truncates to whole seconds.
+    GEMINI_RETRY_DELAY_SAFETY_MS: nonNegativeInt().default(1000),
     DB_HOST: requiredString().default('localhost'),
     DB_PORT: port().default(3306),
     DB_USER: requiredString().default('docproc'),

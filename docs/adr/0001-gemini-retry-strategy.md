@@ -104,7 +104,7 @@ Example with Gemini answering `retryDelay: "13s"` every time: waits of about 14â
 1. `finishReason` must be `STOP` (see the classification table).
 2. Only `text` parts are joined; thinking models add other parts such as `thoughtSignature`.
 3. The text must be JSON matching the extraction schema (Zod).
-4. Business rules: line items add up to `totalAmount`, `totalAmount > 0`, no placeholder descriptions. These catch schema-valid but unusable answers such as a blank template. Retrying them rarely helps, which is why the limit is low; in production they would go to human review.
+4. Business rules: line items plus `taxAmount` (when present) add up to `totalAmount`, `totalAmount > 0`, no placeholder descriptions. These catch schema-valid but unusable answers such as a blank template. Retrying them rarely helps, which is why the limit is low; in production they would go to human review.
 5. `modelVersion`, `responseId` and token counts are stored with the attempt, so every result can be traced to the model that produced it.
 
 ### Scheduling and persistence
