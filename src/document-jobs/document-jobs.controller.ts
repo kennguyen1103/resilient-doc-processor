@@ -11,7 +11,18 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiAcceptedResponse,
+  ApiBody,
+  ApiConsumes,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AppError } from '../common/errors/app-error';
+import { ApiErrorResponse } from '../common/errors/error-response.dto';
 import { DocumentJobsService } from './document-jobs.service';
 import { JobStatusResponseDto, toJobStatusResponse } from './dto/job-status-response.dto';
 import { UploadDocumentResponseDto } from './dto/upload-document-response.dto';
@@ -29,6 +40,7 @@ interface UploadedFileData {
   readonly buffer: Buffer;
 }
 
+@ApiTags('document-jobs')
 @Controller(DOCUMENT_JOBS_PATH)
 export class DocumentJobsController {
   constructor(private readonly documentJobs: DocumentJobsService) {}
@@ -40,6 +52,36 @@ export class DocumentJobsController {
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(UploadErrorsInterceptor, FileInterceptor('file'))
+  @ApiOperation({
+    summary: 'Upload a document',
+    description:
+      'Accepts a `.pdf`, `.png`, `.jpg` or `.jpeg` file (type decided by the file name extension) ' +
+      'and returns at once. An upload with a known `Idempotency-Key` or identical content ' +
+      'returns the existing job instead of creating a new one.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'Repeated uploads with the same key return the same job.',
+    schema: { type: 'string', pattern: VALID_IDEMPOTENCY_KEY.source, maxLength: 128 },
+  })
+  @ApiAcceptedResponse({
+    description: 'Job created, or the existing job for the same key or content.',
+    type: UploadDocumentResponseDto,
+  })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, ['FILE_REQUIRED', 'INVALID_IDEMPOTENCY_KEY'])
+  @ApiErrorResponse(HttpStatus.PAYLOAD_TOO_LARGE, ['FILE_TOO_LARGE'])
+  @ApiErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ['UNSUPPORTED_MEDIA_TYPE'])
+  @ApiErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ['SERVICE_UNAVAILABLE'])
+  @ApiErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ['INTERNAL_ERROR'])
   async upload(
     @UploadedFile() file: UploadedFileData | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
@@ -62,6 +104,12 @@ export class DocumentJobsController {
 
   /** Current state of a job, read from MySQL. */
   @Get(':jobId')
+  @ApiOperation({ summary: 'Get job status' })
+  @ApiParam({ name: 'jobId', format: 'uuid' })
+  @ApiOkResponse({ type: JobStatusResponseDto })
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, ['INVALID_JOB_ID'])
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, ['JOB_NOT_FOUND'])
+  @ApiErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ['INTERNAL_ERROR'])
   async getStatus(
     @Param(
       'jobId',

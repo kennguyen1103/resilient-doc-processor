@@ -1,0 +1,577 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/document-jobs": {
+      "post": {
+        "description": "Accepts a `.pdf`, `.png`, `.jpg` or `.jpeg` file (type decided by the file name extension) and returns at once. An upload with a known `Idempotency-Key` or identical content returns the existing job instead of creating a new one.",
+        "operationId": "DocumentJobsController_upload",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Repeated uploads with the same key return the same job.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Job created, or the existing job for the same key or content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadDocumentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FILE_REQUIRED, INVALID_IDEMPOTENCY_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "FILE_REQUIRED": {
+                    "summary": "FILE_REQUIRED",
+                    "value": {
+                      "error": {
+                        "code": "FILE_REQUIRED",
+                        "message": "A file is required in the multipart field \"file\"."
+                      }
+                    }
+                  },
+                  "INVALID_IDEMPOTENCY_KEY": {
+                    "summary": "INVALID_IDEMPOTENCY_KEY",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_IDEMPOTENCY_KEY",
+                        "message": "The Idempotency-Key header must be 1-128 characters of letters, digits, \".\", \"_\", \":\" or \"-\"."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "FILE_TOO_LARGE": {
+                    "summary": "FILE_TOO_LARGE",
+                    "value": {
+                      "error": {
+                        "code": "FILE_TOO_LARGE",
+                        "message": "The file exceeds the maximum upload size."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "UNSUPPORTED_MEDIA_TYPE",
+                    "value": {
+                      "error": {
+                        "code": "UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The media type is not supported."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "SERVICE_UNAVAILABLE",
+                    "value": {
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Upload a document",
+        "tags": [
+          "document-jobs"
+        ]
+      }
+    },
+    "/api/v1/document-jobs/{jobId}": {
+      "get": {
+        "operationId": "DocumentJobsController_getStatus",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_JOB_ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "INVALID_JOB_ID": {
+                    "summary": "INVALID_JOB_ID",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_JOB_ID",
+                        "message": "The job ID must be a UUID."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "JOB_NOT_FOUND": {
+                    "summary": "JOB_NOT_FOUND",
+                    "value": {
+                      "error": {
+                        "code": "JOB_NOT_FOUND",
+                        "message": "No job exists with this ID."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "INTERNAL_ERROR",
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get job status",
+        "tags": [
+          "document-jobs"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "All dependencies are up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReportDto"
+                },
+                "example": {
+                  "status": "ok",
+                  "checks": {
+                    "mysql": "up",
+                    "redis": "up"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At least one dependency is down.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReportDto"
+                },
+                "example": {
+                  "status": "error",
+                  "checks": {
+                    "mysql": "up",
+                    "redis": "down"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness of MySQL and Redis",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Resilient Document Processor API",
+    "description": "Upload a PDF or image, get a job ID at once, and poll the job while the worker extracts the data with Gemini and submits it to the vendor. Every error response is `{ \"error\": { \"code\", \"message\" } }` with a fixed, safe message.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "EXTRACTING",
+          "EXTRACTED",
+          "SUBMITTING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "description": "`RECEIVED` for a new job; the current status when an existing job is returned."
+      },
+      "UploadDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b9e-7a4d-4e8b-9c1f-2d5e6a7b8c9d"
+          },
+          "status": {
+            "example": "RECEIVED",
+            "description": "`RECEIVED` for a new job; the current status when an existing job is returned.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobStatus"
+              }
+            ]
+          },
+          "statusUrl": {
+            "type": "string",
+            "example": "/api/v1/document-jobs/3f1c2b9e-7a4d-4e8b-9c1f-2d5e6a7b8c9d"
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "statusUrl"
+        ]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "INTERNAL_ERROR",
+          "BAD_REQUEST",
+          "VALIDATION_FAILED",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "METHOD_NOT_ALLOWED",
+          "CONFLICT",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "TOO_MANY_REQUESTS",
+          "SERVICE_UNAVAILABLE",
+          "FILE_REQUIRED",
+          "FILE_TOO_LARGE",
+          "INVALID_IDEMPOTENCY_KEY",
+          "QUEUE_UNAVAILABLE",
+          "INVALID_JOB_ID",
+          "JOB_NOT_FOUND"
+        ]
+      },
+      "ErrorBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "example": "BAD_REQUEST",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "A fixed message for the code, never upstream text.",
+            "example": "The request is invalid."
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBodyDto"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "JobStage": {
+        "type": "string",
+        "enum": [
+          "EXTRACTION",
+          "SUBMISSION"
+        ],
+        "description": "Stage that failed, when status is FAILED."
+      },
+      "JobErrorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "QUEUE_UNAVAILABLE"
+          },
+          "message": {
+            "type": "string",
+            "description": "A fixed message for the code, never upstream text.",
+            "example": "The job could not be queued for processing. Retry the job later."
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "JobStatusResponseDto": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f1c2b9e-7a4d-4e8b-9c1f-2d5e6a7b8c9d"
+          },
+          "status": {
+            "example": "EXTRACTING",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobStatus"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-18T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-18T09:00:05.000Z"
+          },
+          "attemptCount": {
+            "type": "number",
+            "example": 2
+          },
+          "nextRetryAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-12-18T09:00:15.000Z",
+            "description": "When the next automatic retry is scheduled, if any."
+          },
+          "failedStage": {
+            "nullable": true,
+            "example": null,
+            "description": "Stage that failed, when status is FAILED.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobStage"
+              }
+            ]
+          },
+          "error": {
+            "nullable": true,
+            "example": null,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobErrorDto"
+              }
+            ]
+          },
+          "extraction": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "example": null,
+            "description": "Validated extraction, present from EXTRACTED onwards."
+          },
+          "vendorReference": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Vendor reference, present only when COMPLETED."
+          }
+        },
+        "required": [
+          "jobId",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "attemptCount",
+          "nextRetryAt",
+          "failedStage",
+          "error",
+          "extraction",
+          "vendorReference"
+        ]
+      },
+      "HealthChecksDto": {
+        "type": "object",
+        "properties": {
+          "mysql": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "example": "up"
+          },
+          "redis": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ],
+            "example": "up"
+          }
+        },
+        "required": [
+          "mysql",
+          "redis"
+        ]
+      },
+      "HealthReportDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "example": "ok"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/HealthChecksDto"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ]
+      }
+    }
+  }
+}
